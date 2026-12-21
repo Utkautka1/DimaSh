@@ -24,15 +24,48 @@ impl Default for AbbrTable {
 }
 
 const DEFAULT_ABBRS: &[(&str, &str)] = &[
+    // Git
     ("gs", "git status"),
     ("ga", "git add"),
+    ("gaa", "git add -A"),
     ("gc", "git commit"),
+    ("gcm", "git commit -m"),
     ("gp", "git push"),
-    ("gl", "git log --oneline -n 10"),
+    ("gpl", "git pull"),
+    ("gl", "git log --oneline --graph --decorate -n 15"),
     ("gco", "git checkout"),
+    ("gcb", "git checkout -b"),
     ("gd", "git diff"),
+    ("gds", "git diff --staged"),
+    ("gb", "git branch"),
+    ("gst", "git stash"),
+    // Docker
+    ("dps", "docker ps"),
+    ("dpa", "docker ps -a"),
+    ("di", "docker images"),
+    ("dc", "docker compose"),
+    ("dcu", "docker compose up -d"),
+    ("dcd", "docker compose down"),
+    ("dcl", "docker compose logs -f"),
+    // Rust / Cargo
+    ("cb", "cargo build"),
+    ("cbr", "cargo build --release"),
+    ("cr", "cargo run"),
+    ("ct", "cargo test"),
+    ("cc", "cargo check"),
+    ("cf", "cargo fmt"),
+    (
+        "ccl",
+        "cargo clippy --workspace --all-targets -- -D warnings",
+    ),
+    // Files & Navigation
     ("ll", "ls -la"),
     ("la", "ls -a"),
+    ("lt", "tree"),
+    ("v", "nvim"),
+    ("..", "cd .."),
+    ("...", "cd ../.."),
+    ("cls", "clear"),
 ];
 
 impl AbbrTable {

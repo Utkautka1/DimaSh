@@ -24,6 +24,10 @@ pub(crate) fn resolve_interactive_command(
         "less" => with_no_env(resolve_bat("less", args, "--paging=always")),
         "nano" => with_no_env(resolve_nano(args)),
         "man" => resolve_man(args),
+        "git" => with_no_env(resolve_git(args)),
+        "vim" => resolve_editor("vim", args),
+        "nvim" => resolve_editor("nvim", args),
+        "df" | "free" => with_no_env(prepend_human_flag(name, args)),
         "ip" => with_no_env((
             "ip".to_owned(),
             prepend_if_missing(args, "-color=auto", "-c"),
@@ -31,6 +35,39 @@ pub(crate) fn resolve_interactive_command(
         "jq" => with_no_env(("jq".to_owned(), prepend_if_missing(args, "-C", "-M"))),
         _ => with_no_env((name.to_owned(), with_color_flag(name, args))),
     }
+}
+
+fn resolve_git(args: &[String]) -> (String, Vec<String>) {
+    if args.is_empty() || args.iter().any(|arg| arg == "-c") {
+        return ("git".to_owned(), args.to_vec());
+    }
+    let mut out = Vec::with_capacity(args.len() + 2);
+    out.push("-c".to_owned());
+    out.push("color.ui=auto".to_owned());
+    out.extend_from_slice(args);
+    ("git".to_owned(), out)
+}
+
+fn resolve_editor(name: &str, args: &[String]) -> (String, Vec<String>, Vec<(String, String)>) {
+    let bin = if command_in_path(name) {
+        name
+    } else if name == "vim" && command_in_path("nvim") {
+        "nvim"
+    } else {
+        name
+    };
+    let env = vec![("COLORTERM".to_owned(), "truecolor".to_owned())];
+    (bin.to_owned(), args.to_vec(), env)
+}
+
+fn prepend_human_flag(name: &str, args: &[String]) -> (String, Vec<String>) {
+    if args.iter().any(|arg| arg.starts_with('-')) {
+        return (name.to_owned(), args.to_vec());
+    }
+    let mut out = Vec::with_capacity(args.len() + 1);
+    out.push("-h".to_owned());
+    out.extend_from_slice(args);
+    (name.to_owned(), out)
 }
 
 fn with_no_env(pair: (String, Vec<String>)) -> (String, Vec<String>, Vec<(String, String)>) {
@@ -150,7 +187,7 @@ fn has_color_flag(args: &[String]) -> bool {
 }
 
 fn with_color_flag(name: &str, args: &[String]) -> Vec<String> {
-    let supports_color = matches!(name, "ls" | "grep" | "diff" | "dmesg");
+    let supports_color = matches!(name, "ls" | "grep" | "diff" | "dmesg" | "rg" | "fd");
     if !supports_color || has_color_flag(args) {
         return args.to_vec();
     }
@@ -208,5 +245,14 @@ mod tests {
         assert_eq!((i.as_str(), ia[0].as_str()), ("ip", "-color=auto"));
         let (j, ja, _) = resolve_interactive_command("jq", &[".".into()], false, true);
         assert_eq!((j.as_str(), ja[0].as_str()), ("jq", "-C"));
+        let (gt, gta, _) = resolve_interactive_command("git", &["status".into()], false, true);
+        assert_eq!(
+            (gt.as_str(), gta[0].as_str(), gta[1].as_str()),
+            ("git", "-c", "color.ui=auto")
+        );
+        let (df, dfa, _) = resolve_interactive_command("df", &[], false, true);
+        assert_eq!((df.as_str(), dfa[0].as_str()), ("df", "-h"));
+        let (_, _, ne) = resolve_interactive_command("nvim", &[], false, true);
+        assert_eq!(ne, vec![("COLORTERM".to_owned(), "truecolor".to_owned())]);
     }
 }
