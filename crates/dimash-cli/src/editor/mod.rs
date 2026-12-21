@@ -113,6 +113,7 @@ fn submit_line(
     if line.trim().is_empty() {
         return None;
     }
+    write_raw_bytes(b"\r\n");
     let command = rewrite_z_command(line, &session.history_entries());
     write_raw_bytes(BRACKETED_PASTE_DISABLE.as_bytes());
     let _ = raw.restore();

@@ -856,6 +856,7 @@ fn resolve_interactive_ls(args: &[String]) -> (String, Vec<String>) {
             let mut out = vec![
                 "--icons=auto".to_owned(),
                 "--group-directories-first".to_owned(),
+                "--hyperlink".to_owned(),
             ];
             out.extend_from_slice(args);
             return ("eza".to_owned(), out);
