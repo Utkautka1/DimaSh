@@ -1,0 +1,19 @@
+# Template file for 'dimash' (Void Linux xbps-src)
+pkgname=dimash
+version=0.1.0
+revision=1
+build_style=cargo
+configure_args="-p dimash-cli"
+short_desc="Fast, safe, predictable Linux shell in Rust with zero external deps"
+maintainer="Utkautka1 <https://github.com/Utkautka1/DimaSh>"
+license="MIT, Apache-2.0"
+homepage="https://github.com/Utkautka1/DimaSh"
+distfiles="https://github.com/Utkautka1/DimaSh/archive/refs/tags/v${version}.tar.gz"
+checksum=SKIP
+register_shell="/usr/bin/dimash"
+
+do_install() {
+	vbin target/${RUST_TARGET}/release/dimash
+	vdoc README.md
+	vdoc CHANGELOG.md
+}

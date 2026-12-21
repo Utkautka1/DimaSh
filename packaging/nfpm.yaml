@@ -1,0 +1,33 @@
+name: "dimash"
+arch: "amd64"
+platform: "linux"
+version: "${DIMASH_VERSION}"
+section: "shells"
+priority: "optional"
+maintainer: "Utkautka1 <https://github.com/Utkautka1/DimaSh>"
+description: "Fast, safe, predictable Linux shell written from scratch in Rust with zero external crate dependencies"
+homepage: "https://github.com/Utkautka1/DimaSh"
+license: "MIT OR Apache-2.0"
+
+contents:
+  - src: ./target/x86_64-unknown-linux-gnu/release/dimash
+    dst: /usr/bin/dimash
+    file_info:
+      mode: 0755
+  - src: ./README.md
+    dst: /usr/share/doc/dimash/README.md
+    type: doc
+  - src: ./CHANGELOG.md
+    dst: /usr/share/doc/dimash/CHANGELOG.md
+    type: doc
+
+overrides:
+  deb:
+    arch: "amd64"
+  rpm:
+    arch: "x86_64"
+  archlinux:
+    arch: "x86_64"
+    packager: "Utkautka1 <https://github.com/Utkautka1/DimaSh>"
+  apk:
+    arch: "x86_64"
