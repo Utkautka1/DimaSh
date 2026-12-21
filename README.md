@@ -30,10 +30,16 @@ Recorded in a clean, isolated temporary session with zero personal data:
   <img src="docs/assets/demo.gif" alt="dimash real recorded interactive demo" width="100%" />
 </p>
 
-## Screenshot
+## Screenshots
+
+All media below is recorded in a clean, isolated temporary session with **zero personal data**:
+
+| Main Session (`eza` icons, `data take`, syntax highlight) | `tree` (`eza`), `guard status`, `context status` |
+| :---: | :---: |
+| <img src="docs/assets/screenshot-main.png" alt="dimash main interactive session" width="100%" /> | <img src="docs/assets/screenshot-tree.png" alt="dimash tree, guard and context" width="100%" /> |
 
 <p align="center">
-  <img src="docs/assets/screenshot.png" alt="dimash isolated terminal screenshot" width="100%" />
+  <img src="docs/assets/screenshot-search.png" alt="dimash Ctrl-R interactive reverse history search" width="85%" />
 </p>
 
 ---
@@ -94,19 +100,22 @@ Traditional shells accumulate decades of implicit word splitting, silent failure
   <img src="docs/assets/benchmark.svg" alt="dimash benchmarks vs sh, bash, zsh, and fish" width="100%" />
 </p>
 
-Measured on Linux (`--release`, `--no-config -c`, **50 runs**, lower is better). Reproduce anytime with:
+Measured on Linux (`--release`, `--no-config -c`, **25 runs**, lower is better). Reproduce anytime with:
 
 ```bash
-./scripts/bench-shells.sh 50
+./scripts/bench-shells.sh 25
 ```
 
 | Scenario | `dimash` (med / p95) | `sh` | `bash` | `zsh` | `fish` |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `cold_start` (`true`) | **1.27 / 1.41 ms** | 1.25 / 3.41 ms | 1.28 / 1.34 ms | 1.25 / 3.33 ms | 3.41 / 3.60 ms |
-| `echo_pipeline` (`printf \| wc -c`) | **3.37 / 3.46 ms** 🏆 | 3.45 / 3.93 ms | 3.40 / 3.85 ms | 3.42 / 3.61 ms | 3.38 / 3.49 ms |
-| `branch_and_var` | **1.24 / 1.33 ms** | 1.23 / 1.33 ms | 1.24 / 1.33 ms | 1.27 / 3.40 ms | 3.44 / 3.52 ms |
+| `cold_start` (`true`) | **1.29 / 1.41 ms** | 1.32 / 3.45 ms | 1.28 / 1.33 ms | 3.41 / 3.48 ms | 3.40 / 3.49 ms |
+| `warm_start` (`true`) | **1.23 / 1.33 ms** 🏆 | 1.27 / 3.46 ms | 1.31 / 3.43 ms | 3.32 / 3.46 ms | 3.46 / 4.05 ms |
+| `echo_pipeline` (`printf \| wc -c`) | **3.38 / 3.57 ms** 🏆 | 3.42 / 3.51 ms | 3.42 / 3.80 ms | 3.40 / 3.49 ms | 3.42 / 3.56 ms |
+| `branch_and_var` | **1.22 / 1.33 ms** 🏆 | 1.22 / 1.25 ms | 1.26 / 1.32 ms | 1.29 / 3.38 ms | 3.40 / 3.45 ms |
+| `heavy_pipeline` (`seq 50k \| grep -c`) | **3.38 / 3.52 ms** 🏆 | 3.39 / 3.51 ms | 3.39 / 3.58 ms | 3.41 / 7.49 ms | 7.57 / 7.71 ms |
+| `heavy_script` (40 vars + `if`) | **3.43 / 3.50 ms** | 3.45 / 3.56 ms | 1.38 / 3.66 ms | 3.39 / 4.10 ms | 3.45 / 3.64 ms |
 
-- **Idle memory (`VmRSS`):** **3.54 MB** (budget: &le; 10 MB)
+- **Idle memory (`VmRSS`):** **3.71 MB** (budget: &le; 10 MB)
 - **Line editor render + highlight + AST guard (`p95`):** **3.4 &mu;s** in release (budget: &le; 2000 &mu;s)
 
 ---
@@ -157,7 +166,10 @@ git clone <your-repo-url> dimash && cd dimash && ./scripts/install.sh --from-sou
 | `jobs` / `fg [%id]` / `bg [%id]` | POSIX job control with TTY ownership handoff |
 | `gs`, `ga`, `gc`, `gp`, `gl`, `gco`, `gd`, `ll`, `la` | Fish-style abbreviations expanding in-place on `Space` / `Enter` |
 | `z [query]` | Built-in Zoxide-style frecency jump over `history.jsonl` |
-| `ls`, `cat`, `grep`, `diff` | Auto `eza --icons=auto --hyperlink`, `bat` (syntax highlight + line numbers), `--color=auto` in REPL |
+| `ls`, `tree`, `cat`, `less`, `man` | Auto `eza --icons=auto --hyperlink` (`--tree`), `bat` syntax highlight + line numbers, colored `MANPAGER` |
+| `git`, `vim`, `nvim`, `hx`/`helix`, TUI | `git -c color.ui=auto`, `COLORTERM=truecolor` for `vim`/`nvim`/`hx`/`lazygit`/`lazydocker`/`k9s`/`btop`/`htop`/`yazi` |
+| `df`, `free`, `grep`, `diff`, `dmesg`, `ip`, `jq`, `rg`, `fd`, `pytest` | Human sizes (`-h`) and automatic color flags in interactive REPL |
+| `k`, `kgp`, `py`, `pt`, `lg`, `ld`, `bt`, `yz`, `h`, `cb`, `ct`, `dps`, `dcu` | 35+ Fish-style abbreviations expanding in-place on `Space` / `Enter` |
 
 ---
 

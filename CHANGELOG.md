@@ -5,6 +5,17 @@
 
 ## [Unreleased]
 
+### Added
+- **Interactive UX (`dimash-cli` / `dimash-line`):**
+  - Подсветка синтаксиса в реальном времени (`Highlighter`), подчёркивание существующих путей, ghost-подсказки из истории (`→` целиком, `Alt-→` / `Alt-F` по слову), интерактивный поиск `Ctrl-R` (`IncrementalSearch`) и встроенный `z` (frecency) поверх `history.jsonl`.
+  - Авто-украшение CLI-команд в интерактивном REPL ([`wiring/pretty.rs`](crates/dimash-cli/src/wiring/pretty.rs)): `ls`/`tree` (`eza --icons=auto --group-directories-first --hyperlink`), `cat`/`less`/`man` (`bat`), `git -c color.ui=auto`, `vim`/`nvim`/`hx`/`helix`/`lazygit`/`lazydocker`/`k9s`/`btop`/`htop`/`yazi` (`COLORTERM=truecolor`, fallback `vim→nvim`, `hx↔helix`), `python→python3`, `pytest`/`rg`/`fd`/`grep`/`diff`/`dmesg`/`ip`/`jq`, `df -h`/`free -h`, `nano` (`DIMASTER_COLOR_NANO`).
+  - 35+ Fish-аббревиатур (`abbr`) для Git, Docker, Cargo, Kubernetes, Python, Helix и TUI-инструментов.
+  - Интеграция с DimaSter: нативный pill-промпт (`dimaster prompt --shell fish --status --duration`), `OSC 7` (cwd с percent-encoding), `OSC 8` (`file://`), `OSC 133/633`, `DIMASTER_STARTUP_FETCH` (с `SHELL=<dimash>`).
+  - Поддержка стандартных флагов IDE/редакторов: `-l`, `--login`, `-i`, `--interactive`, `--norc`, `-f`, `--`, `-lc`, `-ilc`, `-ic`, `-il`, `-li`, `-flc`.
+  - Профессиональный установщик [`scripts/install.sh`](scripts/install.sh) с `--set-default`, `--from-source`, SHA-256 и `--uninstall`, а также авторелиз [`.github/workflows/release.yml`](.github/workflows/release.yml) по тегу `v*`.
+  - Расширенный бенчмарк [`scripts/bench-shells.sh`](scripts/bench-shells.sh): добавлены `warm_start`, `heavy_pipeline` (50k строк) и `heavy_script` (40 переменных + `if`).
+  - Чистые изолированные скриншоты (`docs/assets/screenshot-main.png`, `screenshot-tree.png`, `screenshot-search.png`) и реальный `docs/assets/demo.gif` без личных данных.
+
 ### Fixed
 - **REPL (`dimash-cli` / `dimash-line`):**
   - Временно восстанавливается cooked mode терминала (`BRACKETED_PASTE_DISABLE` + `RawModeGuard::restore`) на время выполнения команды, с повторным входом через `RawModeGuard::reenter()` перед следующим промптом: устранены «лесенка»/склейка вывода команд (`OPOST`) и перехват `Ctrl-C`/`Ctrl-Z`.
