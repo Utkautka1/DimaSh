@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "dimash-context"
+version = "0.1.0"
+dependencies = [
+ "dimash-syntax",
+]
+
+[[package]]
 name = "dimash-data"
 version = "0.1.0"
 
@@ -10,6 +17,22 @@ version = "0.1.0"
 name = "dimash-eval"
 version = "0.1.0"
 dependencies = [
+ "dimash-syntax",
+]
+
+[[package]]
+name = "dimash-history"
+version = "0.1.0"
+dependencies = [
+ "dimash-data",
+]
+
+[[package]]
+name = "dimash-line"
+version = "0.1.0"
+dependencies = [
+ "dimash-context",
+ "dimash-history",
  "dimash-syntax",
 ]
 

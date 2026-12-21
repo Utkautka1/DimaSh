@@ -1,0 +1,17 @@
+[package]
+name = "dimash-line"
+description = "Интерактивный редактор строки терминала для командного интерпретатора dimash."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+dimash-syntax = { path = "../dimash-syntax" }
+dimash-context = { path = "../dimash-context" }
+dimash-history = { path = "../dimash-history" }

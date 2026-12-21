@@ -5,6 +5,9 @@ members = [
     "crates/dimash-eval",
     "crates/dimash-runtime",
     "crates/dimash-data",
+    "crates/dimash-context",
+    "crates/dimash-history",
+    "crates/dimash-line",
 ]
 
 [workspace.package]
