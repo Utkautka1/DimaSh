@@ -1,20 +1,20 @@
 # UML проекта `dimash`
 
-Обновлено: 2026-12-21 — добавлена полная диаграмма реализованных крейтов `dimash-syntax`, `dimash-eval` и `dimash-runtime`, а также статус планируемых крейтов workspace.
+Обновлено: 2026-12-21 — добавлена полная диаграмма реализованных крейтов `dimash-syntax`, `dimash-eval`, `dimash-runtime` и `dimash-data`, а также статус планируемых крейтов workspace.
 
 ## Компоненты workspace
 
 ```mermaid
 flowchart LR
-    subgraph Implemented["Реализовано (v0.1–v0.2)"]
+    subgraph Implemented["Реализовано (v0.1–v0.5 ядро данных)"]
         syntax["dimash-syntax<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         eval["dimash-eval<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         runtime["dimash-runtime<br/>isolated extern C sys/<br/>0 внешних crate'ов"]
+        data["dimash-data<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
     end
 
     subgraph Planned["Запланировано (Roadmap v0.1–v0.5)"]
         context["dimash-context (запланирован)"]
-        data["dimash-data (запланирован)"]
         history["dimash-history (запланирован)"]
         line["dimash-line (запланирован)"]
         lua["dimash-lua (запланирован)"]
@@ -568,4 +568,117 @@ classDiagram
     BuiltinRegistry --> JobTable
     BuiltinRegistry --> PathCache
     FdRestoreGuard o-- OwnedFd
+```
+
+## Классы и модули `dimash-data`
+
+```mermaid
+classDiagram
+    class DataValue {
+        <<enum>>
+        Null
+        Bool(bool)
+        Int(i64)
+        Float(f64)
+        String(String)
+        Bytes(Vec~u8~)
+        List(Vec~DataValue~)
+        Record(Vec~String_DataValue~)
+        Table(TableData)
+        +type_name() str
+        +get_path(path) Option~DataValue~
+        +record_get(key) Option~DataValue~
+        +record_insert(key, val) bool
+        +display_scalar() String
+    }
+    class TableData {
+        +Vec~String~ columns
+        +Vec~Vec~DataValue~~ rows
+        +empty(columns)$ TableData
+        +to_records() Vec~DataValue~
+        +from_records(records)$ TableData
+    }
+    class DataErrorCode {
+        <<enum>>
+        E0401 InvalidJson
+        E0402 JsonDepthExceeded
+        E0403 InvalidUtf8
+        E0404 NonFiniteFloat
+        E0405 InvalidPredicate
+        E0406 TypeMismatch
+        E0407 InvalidArgument
+        E0408 LimitExceeded
+        E0409 Io
+        E0410 HookError
+    }
+    class DataError {
+        +DataErrorCode code
+        +DataErrorKind kind
+        +String message
+        +Option~usize~ offset
+    }
+    class Predicate {
+        <<enum>>
+        Compare
+        IsNull
+        NotNull
+        Exists
+        And
+        Or
+        Not
+    }
+    class SortKey {
+        +String field
+        +bool desc
+    }
+    class DataStream {
+        <<enum>>
+        Bytes(Read)
+        Value(DataValue)
+    }
+    class StreamLimits {
+        +usize max_bytes
+        +usize max_items
+        +check_bytes(len) Result
+        +check_items(count) Result
+    }
+    class BridgeFormat {
+        <<enum>>
+        Jsonl
+        Table
+    }
+    class BridgeWriteStatus {
+        <<enum>>
+        Completed
+        BrokenPipe
+    }
+    class DataOperator {
+        <<trait>>
+        +name() str
+        +apply(input, args) Result~DataValue~
+    }
+    class TableFormatter {
+        <<trait>>
+        +format_table(value) Result~String~
+    }
+    class DefaultTableFormatter {
+        -TableStyle style
+        +format_table(value) Result~String~
+    }
+    class DataHooks {
+        <<trait>>
+        +on_custom_operator(name, input, args) Option~Result~
+        +custom_comparator(left, right) Option~Ordering~
+        +table_formatter() Option~TableFormatter~
+        +default_bridge_format() BridgeFormat
+    }
+    class NoopDataHooks
+    DataValue *-- TableData
+    DataError *-- DataErrorCode
+    DataStream *-- DataValue
+    TableFormatter <|.. DefaultTableFormatter
+    DataHooks <|.. NoopDataHooks
+    DataHooks ..> DataOperator
+    DataHooks ..> TableFormatter
+    DataHooks ..> BridgeFormat
 ```

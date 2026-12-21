@@ -10,6 +10,7 @@
 - **Блок 1 (`dimash-syntax`):** завершён — `#![forbid(unsafe_code)]`, без `unwrap`/`expect`/`panic!`, модули `span`, `token`, `lexer`, `ast`, `parser` и `diagnostics` (`E0101`–`E0109`) с точными `line:col` и переопределяемыми через Lua подсказками `HintProvider` (30 unit-тестов + 8 интеграционных тестов).
 - **Блок 2 (`dimash-eval`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних зависимостей, строгая модель ошибок (`E0201`–`E0214`), лексические области видимости (`ScopeStack`), явное раскрытие (без word splitting, чистый Rust glob), `AliasTable`, `FunctionTable` + `CallDepthGuard`, порт `CommandExecutor` для моков, `EvalHooks` и явный мост к `/bin/sh` (41 unit-тест + 11 интеграционных тестов).
 - **Блок 3 (`dimash-runtime`):** завершён — 0 внешних crate-зависимостей, изолированный `extern "C"` слой `sys/`, `PathCache`, RAII `OwnedFd`/`FdRestoreGuard` (`O_CLOEXEC`), zero-alloc `process/` после `fork`, `pipeline/` в общем `pgid` с `pipefail` и устойчивостью к `EPIPE`, `job/` (`JobTable`, `TtyGuard`), async-signal-safe `signal/`, `RuntimeHooks` и 16 встроенных команд `builtin/` (41 unit-тест + 9 интеграционных тестов).
+- **Блок 4 (`dimash-data`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних crate-зависимостей, `DataValue`/`TableData` (упорядоченный `Record`, безопасный доступ `a.b.c`), нативные RFC 8259 JSON/JSONL кодеки (без `serde`/`serde_json`), табличный рендер `to-table` с шириной Unicode/кириллицы, `predicate/` + `ops/` (`where`, `select`, `sort`, `take`), `DataStream` с лимитами буфера и `EPIPE`-безопасным мостом `Value -> Bytes`, а также `DataHooks`/`DataOperator`/`TableFormatter` (47 unit-тестов + 8 интеграционных тестов).
 
 ## Ключевые принципы
 
@@ -28,7 +29,8 @@ dimash/
 └── crates/
     ├── dimash-syntax/         # Лексер, AST, парсер, диагностика (#![forbid(unsafe_code)])
     ├── dimash-eval/           # Вычислитель, scope, строгие ошибки, хуки (#![forbid(unsafe_code)])
-    └── dimash-runtime/        # Процессы, пайпы, RAII fd, job control, сигналы, builtins (0 внешних crate'ов)
+    ├── dimash-runtime/        # Процессы, пайпы, RAII fd, job control, сигналы, builtins (0 внешних crate'ов)
+    └── dimash-data/           # Гибридные пайплайны Bytes/Value, операторы, JSON/JSONL/таблицы (#![forbid(unsafe_code)])
 ```
 
 ## Локальные проверки

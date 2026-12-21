@@ -16,7 +16,7 @@
 | [`architecture/uml.md`](architecture/uml.md) | Mermaid UML-диаграмма проекта (`dimash-syntax`, `dimash-eval` + статус будущих крейтов) | Готов |
 | [`eval/dimash-eval.md`](eval/dimash-eval.md) | Вычислитель, области видимости, строгие ошибки (`E0201`–`E0214`), `CommandExecutor`, рецепты | Готов |
 | [`runtime/dimash-runtime.md`](runtime/dimash-runtime.md) | Процессы, пайпы, редиректы, job control, сигналы, RAII `fd`, builtins, `SAFETY` | Готов |
-| `data.md` | Гибридные пайплайны `Bytes`/`Value`, операторы, нативные JSON/JSONL-кодеки | Запланирован (Этап `v0.5`) |
+| [`data/dimash-data.md`](data/dimash-data.md) | Гибридные пайплайны `Bytes`/`Value`, операторы, нативные JSON/JSONL/таблицы, `DataHooks` | Готов |
 | `context-guard.md` | Контексты, trust/allowlist (SHA-256), статический AST-guard | Запланирован (Этап `v0.4`) |
 | `history.md` | Формат JSONL-истории, поиск, снапшоты «чёрного ящика», маскирование секретов | Запланирован (Этап `v0.3`) |
 | `line.md` | Line editor, raw mode RAII, подсветка, комплишн, промпт, keymap | Запланирован (Этап `v0.3`) |

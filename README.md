@@ -10,6 +10,7 @@ Fast, safe, and predictable command shell written from scratch in Rust for Linux
 - **Block 1 (`dimash-syntax`):** completed with `#![forbid(unsafe_code)]`, zero panics, lexer, AST, recursive-descent parser, diagnostics (`E0101`–`E0109`) with `line:col` spans and Lua-overridable `HintProvider` (30 unit tests + 8 integration tests passing).
 - **Block 2 (`dimash-eval`):** completed with `#![forbid(unsafe_code)]`, zero external deps, strict error model (`E0201`–`E0214`), lexical `ScopeStack`, explicit expansion (no word splitting, pure-Rust glob), `AliasTable`, `FunctionTable` + `CallDepthGuard`, mockable `CommandExecutor`, `EvalHooks`, and explicit `/bin/sh` bridge (41 unit tests + 11 integration tests passing).
 - **Block 3 (`dimash-runtime`):** completed with zero external crate deps, isolated `extern "C"` POSIX layer (`sys/`), `PathCache`, RAII `OwnedFd`/`FdRestoreGuard` (`O_CLOEXEC`), zero-alloc post-`fork` `process/`, shared-`pgid` `pipeline/` with `pipefail` and `EPIPE` safety, `job/` (`JobTable`, `TtyGuard`), async-signal-safe `signal/`, `RuntimeHooks`, and 16 `builtin/` commands (41 unit tests + 9 integration tests passing).
+- **Block 4 (`dimash-data`):** completed with `#![forbid(unsafe_code)]`, zero external crate deps, `DataValue`/`TableData` (ordered `Record`, safe `a.b.c` lookup), native RFC 8259 JSON/JSONL codecs (no `serde`/`serde_json`), Unicode-width `to-table` formatter, `predicate/` + `ops/` (`where`, `select`, `sort`, `take`), `DataStream` with buffer limits and `EPIPE`-safe `Value -> Bytes` bridge, and `DataHooks`/`DataOperator`/`TableFormatter` (47 unit tests + 8 integration tests passing).
 
 ## Key Design Principles
 
@@ -28,7 +29,8 @@ dimash/
 └── crates/
     ├── dimash-syntax/         # Lexer, AST, parser, diagnostics (#![forbid(unsafe_code)])
     ├── dimash-eval/           # Evaluator, scopes, strict errors, hooks (#![forbid(unsafe_code)])
-    └── dimash-runtime/        # Processes, pipelines, RAII fds, jobs, signals, builtins (0 external deps)
+    ├── dimash-runtime/        # Processes, pipelines, RAII fds, jobs, signals, builtins (0 external deps)
+    └── dimash-data/           # Hybrid Bytes/Value pipelines, operators, JSON/JSONL/table codecs (#![forbid(unsafe_code)])
 ```
 
 ## Verification Commands

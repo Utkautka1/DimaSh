@@ -2,7 +2,7 @@
 
 Документ описывает целевую архитектуру командного интерпретатора **`dimash`**, границы между крейтами, поток данных, политику безопасности (`unsafe` и лимиты), правила линтинга, CI и пошаговые рецепты расширения.
 
-> **Текущее состояние репозитория:** в корневом [`../../Cargo.toml`](../../Cargo.toml) подключены крейты `crates/dimash-syntax` (Блок 1), `crates/dimash-eval` (Блок 2) и `crates/dimash-runtime` (Блок 3). Остальные крейты описаны ниже как **целевая архитектура** (Roadmap `v0.1`–`v0.5`), чтобы все модули создавались по единому контракту.
+> **Текущее состояние репозитория:** в корневом [`../../Cargo.toml`](../../Cargo.toml) подключены крейты `crates/dimash-syntax` (Блок 1), `crates/dimash-eval` (Блок 2), `crates/dimash-runtime` (Блок 3) и `crates/dimash-data` (Блок 4). Остальные крейты описаны ниже как **целевая архитектура** (Roadmap `v0.1`–`v0.5`), чтобы все модули создавались по единому контракту.
 
 ---
 
@@ -94,7 +94,7 @@ graph TD
 | `dimash-syntax` | `v0.1`→`v0.2` | Реализован | Лексер, парсер, AST с `Span`, диагностика ошибок (`E0101`–`E0109`), `Incomplete` для многострочного ввода | `#![forbid(unsafe_code)]` | Нет (только `std`) | `HintProvider`, read-only доступ к AST и диагностике |
 | `dimash-eval` | `v0.2` | Реализован | Вычислитель выражений, `ScopeStack`, явное раскрытие `$var`/`$(cmd)`/glob, control flow, строгие ошибки (`E0201`–`E0214`), лимиты рекурсии и алиасов, мост к `/bin/sh` | `#![forbid(unsafe_code)]` | `dimash-syntax` | `EvalHooks` (`on_eval_start`, `on_eval_error`, `on_var_missing`, `strict_errors_override`, `call_external_fn`) |
 | `dimash-runtime` | `v0.1` | Реализован | `PATH`-кэш, RAII `OwnedFd`, `fork`/`execve`, `waitpid`, пайплайны, job control (`pgid`/TTY), сигналы, builtins | Изолированный минимум `extern "C"` с `// SAFETY:` | Нет (общается с `eval`/`context`/`data` через порты) | `RuntimeHooks` (`preexec`, `postexec`, `on_cd`, пользовательские Lua-builtins) |
-| `dimash-data` | `v0.5` | Запланирован | `DataStream::{Bytes, Value}`, `DataValue`, операторы `where`/`select`/`sort`/`take`, нативные JSON/JSONL/таблицы | `#![forbid(unsafe_code)]` | `dimash-syntax` (для предикатов) | Кастомные операторы пайплайна, компараторы, стиль `to-table` |
+| `dimash-data` | `v0.5` | Реализован | `DataStream::{Bytes, Value}`, `DataValue`, операторы `where`/`select`/`sort`/`take`, нативные JSON/JSONL/таблицы | `#![forbid(unsafe_code)]` | Нет (только `std`) | `DataHooks` (`on_custom_operator`, `custom_comparator`, `table_formatter`, `default_bridge_format`), `DataOperator`, `TableFormatter` |
 | `dimash-context` | `v0.4` | Запланирован | Детектор контекстов (директория/env/SSH), профили `dev`/`prod`, trust/allowlist с нативным SHA-256, статический AST-guard (`off`/`warn`/`block`) | `#![forbid(unsafe_code)]` | `dimash-syntax` | Кастомные детекторы контекстов и правила AST-guard |
 | `dimash-history` | `v0.3` | Запланирован | JSONL-хранилище истории (`0600`), ротация, поиск, снапшоты «чёрного ящика», `env_diff` с маскированием секретов, экспорт JSON/Markdown | `#![forbid(unsafe_code)]` | Нет (или общий JSONL-кодек с `dimash-data`) | `should_record`, лимиты хвостов, маскирование env, шаблон отчёта |
 | `dimash-line` | `v0.3` | Запланирован | Raw mode RAII (`termios`), буфер UTF-8, `emacs`/`vi` keymap, подсветка (в т.ч. guard-риска), комплишн, промпт, `Ctrl-R` поиск | Минимальный слой `termios`/`winsize` с `// SAFETY:` | `dimash-syntax`, `dimash-context`, `dimash-history` | Промпт (с таймаутом), тема подсветки, комплишн-провайдеры, keymap |

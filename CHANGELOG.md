@@ -47,3 +47,13 @@
   - `builtin/`: `BuiltinRegistry`, `BuiltinEnv`/`InMemoryEnv`, `MetaPorts`/`NoopMetaPorts`, `nav.rs` (`cd`, `pwd`), `env.rs` (`export`, `unset`, `alias`, `unalias`), `jobs.rs` (`jobs`, `fg`, `bg`), `status.rs` (`exit`, `true`, `false`), `meta.rs` (`history`, `guard`, `report`, `context`).
   - Документация `docs/runtime/dimash-runtime.md`, обновление `docs/architecture/{overview,uml}.md`, `docs/lua/api.md`, `docs/README.md`.
   - Тесты: 41 unit-тест и 9 интеграционных тестов (`runtime_integration`), включая реальные 3-стадийные пайплайны, `EPIPE` (`yes | head -n 1`), редиректы и регрессионный тест отсутствия утечек `fd`.
+- **Блок 4 — `dimash-data` (`#![forbid(unsafe_code)]`, 0 внешних crate'ов, 0 паник в prod):**
+  - `error/`: коды `E0401`–`E0410`, `DataErrorKind`, `DataError`, `DataResult`.
+  - `value/`: `DataValue` (`Null`, `Bool`, `Int`, `Float`, `String`, `Bytes`, `List`, `Record` с сохранением порядка ключей, `Table` со схемой колонок), `TableData`, безопасный доступ `a.b.c` (`get_nested_path`), детерминированное сравнение смешанных типов и `NaN` (`compare_values`).
+  - `codec/`: нативный RFC 8259 JSON/JSONL парсер и сериализатор без `serde`/`serde_json` (`MAX_JSON_DEPTH = 64`, суррогатные пары UTF-16, проверка конечных float), `bytes_to_string_strict` / `bytes_to_string_lossy`, расчёт ширины Unicode/кириллицы (`display_width`, `truncate_to_width`, `pad_to_width`), `TableStyle` и `DefaultTableFormatter`.
+  - `predicate/`: токенизатор, рекурсивный парсер (`or`/`and`/`not`, скобки, `==`/`!=`/`<`/`<=`/`>`/`>=`/`contains`/`starts-with`/`ends-with`, `exists`/`is-null`/`not-null`) и безопасный вычислитель без паник на `null`/смешанных типах.
+  - `ops/`: встроенные операторы `op_where`, `op_select` (включая вложенные пути `a.b.c`), `op_sort` (`--desc`, детерминированный порядок), `op_take` (валидация `n >= 0`).
+  - `stream/`: `DataStream::{Bytes, Value}`, `StreamLimits` (16 МиБ / 100k элементов), `read_bytes_limited` (retry на `EINTR`), `write_value_bridge` (`jsonl`/`table`, штатная обработка `EPIPE` → `BridgeWriteStatus::BrokenPipe`).
+  - `hooks/`: `BridgeFormat`, `DataOperator`, `TableFormatter`, `DataHooks`, `NoopDataHooks`.
+  - Документация `docs/data/dimash-data.md`, обновление `docs/architecture/{overview,uml}.md`, `docs/lua/api.md`, `docs/README.md`.
+  - Тесты: 47 unit-тестов и 8 интеграционных тестов (`data_integration`).
