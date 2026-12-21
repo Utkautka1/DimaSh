@@ -125,13 +125,13 @@ Measured on Linux (`--release`, `--no-config -c`, **25 runs**, lower is better).
 ### One-line install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<owner>/dimash/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Utkautka1/DimaSh/main/scripts/install.sh | bash
 ```
 
 ### Build from source and set as default shell (1 command)
 
 ```bash
-git clone <your-repo-url> dimash && cd dimash && ./scripts/install.sh --from-source --set-default
+git clone https://github.com/Utkautka1/DimaSh.git && cd DimaSh && ./scripts/install.sh --from-source --set-default
 ```
 
 ### All installer options

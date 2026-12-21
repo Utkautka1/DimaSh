@@ -3,7 +3,7 @@
 # Поддерживает Linux x86_64 / aarch64, идемпотентен, безопасно очищает временные файлы.
 set -euo pipefail
 
-DEFAULT_REPO="${DIMASH_REPO:-dimaster/dimash}"
+DEFAULT_REPO="${DIMASH_REPO:-Utkautka1/DimaSh}"
 REPO="${DEFAULT_REPO}"
 VERSION="latest"
 PREFIX=""
@@ -24,7 +24,7 @@ Usage:
 Options:
   --prefix <DIR>       Install prefix (default: ~/.local, or /usr/local for root)
   --version <TAG>      Release tag to install, e.g. v0.1.0 (default: latest)
-  --repo <OWNER/REPO>  GitHub repository for release downloads (default: dimaster/dimash)
+  --repo <OWNER/REPO>  GitHub repository for release downloads (default: Utkautka1/DimaSh)
   --from-source        Build from the local repository with cargo --release
   --add-to-shells      Register installed binary in /etc/shells (requires root)
   --set-default        Register in /etc/shells (via sudo if needed) and run chsh

@@ -116,13 +116,13 @@
 ### Одной командой
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<owner>/dimash/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Utkautka1/DimaSh/main/scripts/install.sh | bash
 ```
 
 ### Сборка из исходников и установка по умолчанию (1 команда)
 
 ```bash
-git clone <url-вашего-репозитория> dimash && cd dimash && ./scripts/install.sh --from-source --set-default
+git clone https://github.com/Utkautka1/DimaSh.git && cd DimaSh && ./scripts/install.sh --from-source --set-default
 ```
 
 ### Флаги установщика
