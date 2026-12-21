@@ -591,9 +591,8 @@ fn resolve_prompt_parts(
 
 fn split_multiline_prompt(full: &str) -> (String, String) {
     let normalized = full.replace("\r\n", "\n");
-    let trimmed = normalized.trim_start_matches('\n');
-    let Some((head, tail)) = trimmed.rsplit_once('\n') else {
-        return (String::new(), trimmed.to_owned());
+    let Some((head, tail)) = normalized.rsplit_once('\n') else {
+        return (String::new(), normalized);
     };
     let mut header = head.replace('\n', "\r\n");
     header.push_str("\r\n");
@@ -819,7 +818,7 @@ mod tests {
     #[test]
     fn splits_multiline_dimaster_prompt_into_header_and_tail() {
         let (head, tail) = split_multiline_prompt("\npill1 pill2\n➜ ");
-        assert_eq!(head, "pill1 pill2\r\n");
+        assert_eq!(head, "\r\npill1 pill2\r\n");
         assert_eq!(tail, "➜ ");
     }
 

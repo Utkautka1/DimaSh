@@ -203,7 +203,12 @@ pub fn maybe_run_dimaster_startup_fetch() {
     let bin = std::env::var_os("DIMASTER_BIN")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("dimaster"));
-    let _ = std::process::Command::new(bin).arg("fetch").status();
+    let mut cmd = std::process::Command::new(bin);
+    cmd.arg("fetch");
+    if let Ok(exe) = std::env::current_exe() {
+        cmd.env("SHELL", exe);
+    }
+    let _ = cmd.status();
 }
 
 #[cfg(test)]
