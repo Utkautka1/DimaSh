@@ -1,5 +1,7 @@
 # Contributing to `dimash`
 
+**English** · [Русский](CONTRIBUTING.ru.md)
+
 Thank you for your interest in contributing to `dimash`! This guide explains how to set up the repository, follow our engineering standards, and submit pull requests.
 
 ## Project Philosophy & Hard Constraints

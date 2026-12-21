@@ -1,26 +1,25 @@
+# Accessibility Statement for `dimash`
 
-# Доступность (`dimash`)
+`dimash` aims to provide a predictable, responsive, and comfortable command-line experience for users with different visual, motor, and assistive-technology needs.
 
-`dimash` стремится обеспечивать предсказуемый, отзывчивый и удобный опыт работы в командной строке для пользователей с разными зрительными, моторными и техническими потребностями.
+## Current Accessibility Support
 
-## Текущая поддержка доступности
+- **Plain-text & Screen-Reader Friendly Output:** Core command execution, diagnostics (`E0101`–`E0109`), and non-interactive modes (`-c`, script execution, `--check`) emit clean UTF-8 text without relying on visual-only layout.
+- **Structured Error Diagnostics:** Syntax and runtime errors include explicit codes, line/column coordinates, and actionable text hints rather than color-only indicators.
+- **Keyboard-First Navigation:** Interactive editing in `dimash-line` supports standard `emacs`-style bindings and optional `vi`-mode, customizable via Lua.
+- **Configurable Color Themes:** All highlighting and table colors can be customized or disabled through `dimash.theme` in Lua to support high-contrast or monochrome setups.
+- **Predictable Input Timing:** Interactive prompt and completion providers run with configurable timeouts so slow hooks do not freeze keyboard navigation.
+- **No Forced Animations:** The core shell does not rely on flashing text, spinners, or animations that can interfere with screen readers or cause discomfort.
 
-- **Чистый текстовый вывод для скринридеров:** выполнение команд, диагностика (`E0101`–`E0109`) и неинтерактивные режимы (`-c`, запуск скриптов, `--check`) выводят корректный UTF-8 текст без привязки к чисто визуальной вёрстке.
-- **Структурированные ошибки:** синтаксические и runtime-ошибки содержат явные коды, позиции строки/столбца и понятные текстовые подсказки, а не только цветовую индикацию.
-- **Управление с клавиатуры:** интерактивный ввод в `dimash-line` поддерживает `emacs`-раскладку и опциональный `vi`-режим с полной настройкой через Lua.
-- **Настраиваемые темы и контраст:** все цвета подсветки и таблиц переопределяются или отключаются через `dimash.theme` в Lua (поддержка высококонтрастных и монохромных профилей).
-- **Предсказуемый отклик ввода:** провайдеры промпта и комплишна работают с настраиваемыми таймаутами, чтобы медленные хуки не блокировали клавиатуру.
-- **Без навязчивой анимации:** ядро shell не использует мигающий текст, спиннеры и анимации, мешающие скринридерам.
+## Limitations & Ongoing Improvements
 
-## Известные ограничения
+- Complex live redraws in `dimash-line` (autosuggestions, interactive `Ctrl-R` search, and completion menus) depend on terminal emulator accessibility bridges.
+- Built-in `NO_COLOR` and high-contrast presets are still being refined across all formatters.
 
-- Сложная динамическая перерисовка в `dimash-line` (подсказки, интерактивный поиск `Ctrl-R`, меню комплишна) зависит от поддержки accessibility-мостов в конкретном эмуляторе терминала.
-- Встроенные пресеты `NO_COLOR` и высокой контрастности продолжают дорабатываться для всех форматтеров.
+## Reporting Accessibility Issues
 
-## Как сообщить о проблеме
+If you encounter a barrier while using `dimash`, please open an issue with the `accessibility` label and include:
 
-Если вы столкнулись с барьером при использовании `dimash`, откройте issue с меткой `accessibility` и укажите:
-
-1. Эмулятор терминала и версию ОС.
-2. Используемые ассистивные технологии (скринридер, брайлевский дисплей, лупа и т. д.).
-3. Шаги воспроизведения, ожидаемое и фактическое поведение.
+1. Your terminal emulator and operating system.
+2. Any assistive technology in use (e.g., screen reader, braille display, magnifier).
+3. Steps to reproduce the issue, expected behavior, and actual behavior.

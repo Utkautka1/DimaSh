@@ -1,34 +1,41 @@
-# Кодекс поведения (Contributor Covenant)
+# Contributor Covenant Code of Conduct
 
-## Наше обязательство
+## Our Pledge
 
-Мы, участники и мейнтейнеры `dimash`, обязуемся поддерживать свободную от притеснений и уважительную атмосферу для всех — независимо от возраста, опыта, образования, национальности, расы, пола, гендерной идентичности и самовыражения, внешности, религии, инвалидности, социально-экономического статуса или сексуальной ориентации.
+We as members, contributors, and leaders pledge to make participation in the `dimash` community a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, caste, color, religion, or sexual identity and orientation.
 
-## Наши стандарты
+## Our Standards
 
-Примеры поведения, способствующего здоровой среде:
+Examples of behavior that contributes to a positive environment:
 
-- Доброжелательная и уважительная манера общения.
-- Уважение к разным точкам зрения и уровню опыта.
-- Конструктивная критика и спокойное принятие обратной связи.
-- Фокус на качестве проекта и пользе для пользователей.
+- Using welcoming and inclusive language.
+- Being respectful of differing viewpoints and experiences.
+- Giving and gracefully accepting constructive feedback.
+- Focusing on what is best for the project and its users.
+- Showing empathy towards other community members.
 
-Неприемлемое поведение:
+Examples of unacceptable behavior:
 
-- Оскорбления, троллинг, унизительные комментарии, переходы на личности.
-- Сексуализированные высказывания или нежелательные знаки внимания.
-- Публичное или приватное преследование.
-- Публикация чужих личных данных (почта, адрес, телефон и т. п.) без явного согласия.
-- Любое иное поведение, неприемлемое в рабочей/профессиональной среде.
+- The use of sexualized language or imagery, and sexual attention or advances of any kind.
+- Trolling, insulting or derogatory comments, and personal or political attacks.
+- Public or private harassment.
+- Publishing others' private information (such as physical or email addresses) without explicit permission.
+- Other conduct which could reasonably be considered inappropriate in a professional setting.
 
-## Ответственность мейнтейнеров
+## Enforcement Responsibilities
 
-Мейнтейнеры проекта отвечают за соблюдение этих стандартов и принимают соразмерные и справедливые меры в ответ на нарушения.
+Project maintainers are responsible for clarifying and enforcing these standards and will take appropriate and fair corrective action in response to any behavior deemed inappropriate, threatening, offensive, or harmful.
 
-## Область действия
+## Scope
 
-Кодекс действует во всех пространствах проекта: GitHub Issues, Pull Requests, Discussions и официальных каналах сообщества, а также когда участник официально представляет проект.
+This Code of Conduct applies within all project spaces, including GitHub issues, pull requests, discussions, and official community channels, as well as when an individual is officially representing the project.
 
-## Источник
+## Enforcement
 
-Документ адаптирован на основе [Contributor Covenant](https://www.contributor-covenant.org), версия 2.1.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project maintainers at `<your-email@example.com>`. All complaints will be reviewed and investigated promptly and fairly.
+
+Maintainers will respect the privacy and security of the reporter of any incident.
+
+## Attribution
+
+This Code of Conduct is adapted from the [Contributor Covenant](https://www.contributor-covenant.org), version 2.1.
