@@ -181,3 +181,8 @@ impl EvalHooks for NoopEvalHooks {}
 - [ ] Нет циклической зависимости в DAG (проверить схему в [`../architecture/overview.md`](../architecture/overview.md)).
 - [ ] Написан unit-тест на вызов хука и на корректный fallback при ошибке.
 - [ ] Обновлена таблица точек расширения в этом файле ([`api.md`](api.md)).
+
+
+## Реализация на текущем HEAD
+
+Реальный набор реализованных типов и ограничений описан в [`dimash-lua.md`](dimash-lua.md). На данном этапе доступны bytecode-VM, базовая stdlib, `HookRegistry`, TrustStore loader и bridge конвертации. Полный Lua 5.4, файловый `require` и все адаптеры `dimash.*` остаются незавершёнными.

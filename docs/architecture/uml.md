@@ -1,12 +1,12 @@
 # UML проекта `dimash`
 
-Обновлено: 2026-12-21 — добавлена полная диаграмма реализованных крейтов `dimash-syntax`, `dimash-eval`, `dimash-runtime`, `dimash-data`, `dimash-context`, `dimash-history` и `dimash-line`, а также статус планируемых крейтов workspace.
+Обновлено: 2026-12-21 — обновлена диаграмма workspace после добавления `dimash-lua` и статуса `dimash-cli`.
 
 ## Компоненты workspace
 
 ```mermaid
 flowchart LR
-    subgraph Implemented["Реализовано (Блоки 0–7)"]
+    subgraph Implemented["Реализовано (Блоки 0–8, Lua API частично)"]
         syntax["dimash-syntax<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         eval["dimash-eval<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         runtime["dimash-runtime<br/>isolated extern C sys/<br/>0 внешних crate'ов"]
@@ -16,8 +16,8 @@ flowchart LR
         line["dimash-line<br/>isolated termios sys/<br/>0 внешних crate'ов"]
     end
 
-    subgraph Planned["Запланировано (Блоки 8–9)"]
-        lua["dimash-lua (запланирован)"]
+    subgraph Planned["Запланировано (Блок 9 и части Lua API)"]
+        lua["dimash-lua<br/>native bytecode VM<br/>bridge + loader + hook registry"]
         cli["dimash-cli (запланирован)"]
     end
 

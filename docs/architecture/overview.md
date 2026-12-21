@@ -2,7 +2,7 @@
 
 Документ описывает целевую архитектуру командного интерпретатора **`dimash`**, границы между крейтами, поток данных, политику безопасности (`unsafe` и лимиты), правила линтинга, CI и пошаговые рецепты расширения.
 
-> **Текущее состояние репозитория:** в корневом [`../../Cargo.toml`](../../Cargo.toml) подключены крейты `crates/dimash-syntax` (Блок 1), `crates/dimash-eval` (Блок 2), `crates/dimash-runtime` (Блок 3), `crates/dimash-data` (Блок 4), `crates/dimash-context` (Блок 5), `crates/dimash-history` (Блок 6) и `crates/dimash-line` (Блок 7). Остальные крейты (`dimash-lua`, `dimash-cli`) описаны ниже как **целевая архитектура**, чтобы все модули создавались по единому контракту.
+> **Текущее состояние репозитория:** в корневом [`../../Cargo.toml`](../../Cargo.toml) подключены крейты `crates/dimash-syntax` (Блок 1), `crates/dimash-eval` (Блок 2), `crates/dimash-runtime` (Блок 3), `crates/dimash-data` (Блок 4), `crates/dimash-context` (Блок 5), `crates/dimash-history` (Блок 6) и `crates/dimash-line` (Блок 7). `dimash-lua` подключён как нативная Rust bytecode-VM; подробности реализации и текущие ограничения см. в [`../lua/dimash-lua.md`](../lua/dimash-lua.md). `dimash-cli` остаётся целевой архитектурой.
 
 ---
 

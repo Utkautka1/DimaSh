@@ -51,3 +51,6 @@ cargo doc --workspace --no-deps
 ## Documentation
 
 See [`docs/README.md`](docs/README.md) for the full documentation map.
+
+
+> Lua customization is under active development; see [the current `dimash-lua` status](docs/lua/dimash-lua.md) for implemented APIs and limits.

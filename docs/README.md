@@ -196,3 +196,5 @@ pub struct Span {
 | **Добавить точку расширения Lua** | Trait-порт в целевом крейте (`hooks/`) → биндинг в `dimash-lua/src/api/` → связывание в `dimash-cli/src/wiring/` | Нет цикла зависимостей, настраиваемый таймаут, обновить [`lua/api.md`](lua/api.md) |
 | **Добавить новый крейт в workspace** | `crates/<name>/Cargo.toml`, `crates/<name>/src/lib.rs`, корневой `Cargo.toml` (`members`) | `#![forbid(unsafe_code)]` (если возможно), `[lints] workspace = true`, обновить [`architecture/overview.md`](architecture/overview.md) |
 | **Изменить линты или проверки CI** | `Cargo.toml` (`[workspace.lints.*]`), `.github/workflows/ci.yml` | Прогон всех 4 команд CI локально, обновить [`architecture/overview.md`](architecture/overview.md) |
+
+- [Lua-движок и API `dimash-lua`](lua/dimash-lua.md)

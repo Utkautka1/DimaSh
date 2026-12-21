@@ -51,3 +51,6 @@ cargo doc --workspace --no-deps
 ## Документация
 
 Карта документации находится в [`docs/README.md`](docs/README.md).
+
+
+> Lua customization is under active development; see [the current `dimash-lua` status](docs/lua/dimash-lua.md) for implemented APIs and limits.
