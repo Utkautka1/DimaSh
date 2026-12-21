@@ -42,15 +42,12 @@ pub struct PromptResult {
     pub warning: Option<LineError>,
 }
 
-/// Формирует стандартный безопасный промпт `dimash`.
+/// Формирует стандартный безопасный промпт `dimash` с полным путём (`~` для `$HOME`).
 pub fn default_prompt(ctx: &PromptContext) -> String {
     if ctx.multiline {
         return "...> ".to_string();
     }
-    let dir = ctx.cwd.file_name().map_or_else(
-        || ctx.cwd.display().to_string(),
-        |n| n.to_string_lossy().into_owned(),
-    );
+    let dir = format_cwd_display(&ctx.cwd);
     let prod_tag = if ctx.is_prod { "!" } else { "" };
     let status = if ctx.last_exit_code == 0 {
         ""
@@ -58,6 +55,25 @@ pub fn default_prompt(ctx: &PromptContext) -> String {
         " [err]"
     };
     format!("[{}{}] {dir}{status}> ", ctx.context_name, prod_tag)
+}
+
+/// Сокращает префикс `$HOME` до `~`, сохраняя полный путь для ориентирования.
+fn format_cwd_display(cwd: &std::path::Path) -> String {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    format_cwd_with_home(cwd, home.as_deref())
+}
+
+fn format_cwd_with_home(cwd: &std::path::Path, home: Option<&std::path::Path>) -> String {
+    if let Some(home_dir) = home
+        && let Ok(rel) = cwd.strip_prefix(home_dir)
+    {
+        return if rel.as_os_str().is_empty() {
+            "~".to_string()
+        } else {
+            format!("~/{}", rel.display())
+        };
+    }
+    cwd.display().to_string()
 }
 
 /// Движок вычисления промпта с жёстким таймаутом внешнего провайдера.
@@ -180,5 +196,28 @@ fn run_prompt_with_timeout_kind(
         Err(mpsc::RecvTimeoutError::Disconnected) => Err(LineError::provider(
             "поток провайдера промпта завершился без ответа",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_cwd_with_home_prefix_shortening() {
+        let home = std::path::Path::new("/home/u");
+        assert_eq!(format_cwd_with_home(home, Some(home)), "~");
+        assert_eq!(
+            format_cwd_with_home(std::path::Path::new("/home/u/DimaS/DimaSh"), Some(home)),
+            "~/DimaS/DimaSh"
+        );
+        assert_eq!(
+            format_cwd_with_home(std::path::Path::new("/etc/nginx"), Some(home)),
+            "/etc/nginx"
+        );
+        assert_eq!(
+            format_cwd_with_home(std::path::Path::new("/tmp/work"), None),
+            "/tmp/work"
+        );
     }
 }

@@ -50,6 +50,17 @@ impl<'a, B: TerminalBackend> RawModeGuard<'a, B> {
         self.restored = true;
         self.backend.set_termios(&self.original)
     }
+
+    /// Повторно включает raw-режим после временного возврата в обычный режим.
+    pub fn reenter(&mut self) -> LineResult<()> {
+        if !self.restored {
+            return Ok(());
+        }
+        let raw = self.original.into_raw();
+        self.backend.set_termios(&raw)?;
+        self.restored = false;
+        Ok(())
+    }
 }
 
 impl<B: TerminalBackend> Drop for RawModeGuard<'_, B> {
@@ -154,6 +165,26 @@ mod tests {
         })();
         assert!(res.is_err());
         assert_eq!(backend.current, initial);
+    }
+
+    #[test]
+    fn restores_and_reenters_raw_mode_cleanly() {
+        let initial = Termios {
+            c_lflag: 0x000a,
+            ..Termios::default()
+        };
+        let mut backend = MockBackend::new(true, initial);
+        let mut guard = RawModeGuard::enter(&mut backend).unwrap();
+        guard.restore().unwrap();
+        assert_eq!(guard.backend_mut().current, initial);
+        guard.reenter().unwrap();
+        assert_eq!(
+            guard.backend_mut().current.c_lflag,
+            backend_lflag_after_enter()
+        );
+        drop(guard);
+        assert_eq!(backend.current, initial);
+        assert_eq!(backend.writes.len(), 4);
     }
 
     #[test]
