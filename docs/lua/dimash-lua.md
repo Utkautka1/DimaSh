@@ -43,7 +43,11 @@ flowchart LR
 | --- | --- |
 | `LuaVm::eval` / `eval_with_timeout` | Компиляция и исполнение чанка |
 | `LuaVm::compile_source` / `exec_proto` | Повторное исполнение скомпилированного прототипа |
-| `HookRegistry` | Регистрация, замена, удаление и вызов именованных Lua callbacks |
+| `HookRegistry` | Регистрация, замена, удаление и вызов именованных Lua callbacks; namespaces `dimash.config`, `hooks`, `diagnostics`, `prompt`, `completion`, `theme`, `keymap`, `guard`, `builtin`, `history`, `context`, `data` |
+| `LuaHookAdapter` | Реализации `EvalHooks` и `RuntimeHooks` |
+| `LuaDataHooks` / `LuaHistoryHooks` | Реализации операторов/форматирования данных и политик истории |
+| `LuaContextHooks` / `LuaLineHooks` | Реализации контекстных правил/детекторов и промпта, комплишна, темы, keymap |
+| `LuaHintProvider` | Реализация `dimash-syntax::HintProvider` |
 | `LuaLoader::load_init` | Однократная загрузка пользовательского init-файла, ошибка не завершает процесс |
 | `LuaLoader::load_project` | Проверка доверия и SHA-256 тех же байтов, которые исполняются |
 | `bridge::*` | Конвертация значений и представление контекстных объектов |
@@ -59,8 +63,8 @@ assert!(matches!(values.first(), Some(LuaValue::Int(3))));
 # Ok::<(), dimash_lua::LuaError>(())
 ```
 
-Чтобы зарегистрировать callback, передайте Lua-функцию в `HookRegistry::register`, затем вызывайте её через `call(name, args)`. Для горячего пути задайте `TimeoutConfig` в реестре и предусмотрите fallback в адаптере вызывающей подсистемы.
+Пользовательский файл может регистрировать callbacks через `dimash.hooks.on("preexec", fn)`, `dimash.prompt.left(fn)`, `dimash.completion.provider(fn)`, `dimash.guard.rule("id", fn)`, `dimash.context.detector("name", fn)`, `dimash.data.operator("name", fn)` и `dimash.builtin.register("name", fn)`. Для горячего пути стандартный лимит — 50 мс; измените его через `dimash.config.provider_timeout_ms = 0` (отключить) или `dimash.config.set_provider_timeout_ms(ms)`. Адаптеры возвращают fallback вызывающему ядру при отсутствии хука или ошибке.
 
 ## Ограничения текущей версии
 
-Это Lua-подмножество со своей bytecode-VM, а не совместимая реализация полного Lua 5.4. `require`-загрузка файлов рядом с `init.lua`, полный namespace `dimash.*` и адаптеры всех subsystem traits ещё не завершены. Таблицы используют разделяемые `Arc`; циклические ссылки обнаруживаются bridge, но VM пока не имеет сборщика циклов, поэтому самоссылочная Lua-таблица может удерживаться в памяти. Не исполняйте недоверенный пользовательский Lua в долгоживущем процессе.
+VM поддерживает описанное в разделе синтаксиса подмножество Lua, а не полную совместимость со спецификацией Lua 5.4. `require` загружает и кэширует соседние `.lua` модули; для проектного конфига каждый модуль должен быть отдельно разрешён в `TrustStore`. `collectgarbage()` и `LuaVm::collect_cycles()` разрывают недостижимые циклы таблиц на границах вызовов. Стандартная библиотека пока реализует востребованное базовое подмножество; метатаблицы и полный набор string/math/table API не реализованы.

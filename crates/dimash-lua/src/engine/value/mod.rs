@@ -19,6 +19,7 @@ pub use ops::{
     lua_add, lua_concat, lua_div, lua_idiv, lua_le, lua_len, lua_lt, lua_mod, lua_mul, lua_neg,
     lua_pow, lua_sub,
 };
+pub(crate) use table::registered_tables;
 pub use table::{LuaKey, LuaTable, lock_table, table_ptr_id};
 
 /// Замыкание Lua: байткод-прототип и разделяемые ячейки захваченных переменных.
@@ -163,7 +164,7 @@ impl LuaValue {
 
     /// Создаёт новую пустую таблицу, обёрнутую в `LuaValue::Table`.
     pub fn table_new() -> Self {
-        Self::Table(Arc::new(Mutex::new(LuaTable::new())))
+        Self::Table(LuaTable::new().shared())
     }
 
     /// Создаёт `LuaValue::NativeFn` из имени и Rust-замыкания.

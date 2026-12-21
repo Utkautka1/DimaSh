@@ -16,3 +16,7 @@ dimash-line = { path = "../dimash-line" }
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "lua_hooks"
+harness = false

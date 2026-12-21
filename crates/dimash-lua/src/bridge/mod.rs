@@ -254,7 +254,7 @@ fn list_to_lua(values: impl Iterator<Item = LuaValue>) -> LuaValue {
     for value in values {
         table.push_array(value);
     }
-    LuaValue::Table(std::sync::Arc::new(std::sync::Mutex::new(table)))
+    LuaValue::Table(table.shared())
 }
 
 fn record_to_lua<'a>(values: impl Iterator<Item = (&'a String, LuaValue)>) -> LuaValue {
@@ -262,7 +262,7 @@ fn record_to_lua<'a>(values: impl Iterator<Item = (&'a String, LuaValue)>) -> Lu
     for (key, value) in values {
         let _ = table.set(LuaValue::Str(key.clone()), value);
     }
-    LuaValue::Table(std::sync::Arc::new(std::sync::Mutex::new(table)))
+    LuaValue::Table(table.shared())
 }
 
 fn table_to_lua(table: &TableData) -> LuaValue {

@@ -27,7 +27,7 @@ pub fn build_table() -> Arc<Mutex<LuaTable>> {
     t.set_str("char", LuaValue::from_native("string.char", fn_char));
     t.set_str("find", LuaValue::from_native("string.find", fn_find));
     t.set_str("format", LuaValue::from_native("string.format", fn_format));
-    Arc::new(Mutex::new(t))
+    t.shared()
 }
 
 /// Извлекает строковый аргумент (в Lua числа автоматически приводятся к строке).

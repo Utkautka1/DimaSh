@@ -4,11 +4,13 @@
 //! синхронизируются при чтении/записи локальных переменных, чтобы замыкания
 //! и внешняя функция всегда наблюдали одно и то же мутабельное значение.
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use crate::engine::bytecode::{FunctionProto, OpCode};
 use crate::engine::value::{LuaClosure, LuaValue, lock_table};
 use crate::error::{LuaError, LuaErrorCode, LuaResult};
+use dimash_context::trust::{TrustDecision, sha256_hex};
 
 use super::frame::CallFrame;
 use super::ops::{
@@ -476,7 +478,79 @@ impl LuaVm {
         if Arc::ptr_eq(&nf.func, &self.xpcall_marker) {
             return self.exec_xpcall(args);
         }
+        if Arc::ptr_eq(&nf.func, &self.require_marker) {
+            return self.require_module(args);
+        }
+        if Arc::ptr_eq(&nf.func, &self.collect_marker) {
+            return Ok(vec![LuaValue::Int(self.collect_cycles() as i64)]);
+        }
         nf.call(args)
+    }
+
+    /// Загружает и кэширует модуль рядом с пользовательским конфигом.
+    fn require_module(&mut self, args: &[LuaValue]) -> LuaResult<Vec<LuaValue>> {
+        let Some(LuaValue::Str(name)) = args.first() else {
+            return Err(LuaError::new(
+                LuaErrorCode::RuntimeError,
+                "require expects module name",
+            ));
+        };
+        let cache_key = self.require_cache_key(name);
+        if let Some(value) = self.module_cache.get(&cache_key) {
+            return Ok(vec![value.clone()]);
+        }
+        let value = self.load_module(name)?;
+        self.module_cache.insert(cache_key, value.clone());
+        Ok(vec![value])
+    }
+
+    /// Разделяет кеш модулей по каталогу, исключая переиспользование чужого root.
+    fn require_cache_key(&self, name: &str) -> String {
+        let root = self
+            .require_root
+            .as_ref()
+            .map_or_else(String::new, |path| path.display().to_string());
+        format!("{root}::{name}")
+    }
+
+    /// Проверяет проектный модуль по TrustStore и хэшу прочитанных байтов.
+    fn verify_required_module(&self, path: &std::path::Path, bytes: &[u8]) -> LuaResult<()> {
+        let Some(trust) = &self.require_trust else {
+            return Ok(());
+        };
+        let decision = trust
+            .check(path)
+            .map_err(|error| LuaError::new(LuaErrorCode::TrustError, error.to_string()))?;
+        let TrustDecision::Trusted { sha256, .. } = decision else {
+            return Err(LuaError::new(
+                LuaErrorCode::TrustError,
+                "required project module is not trusted",
+            ));
+        };
+        if sha256_hex(bytes) != sha256 {
+            return Err(LuaError::new(
+                LuaErrorCode::TrustError,
+                "required module hash changed while loading",
+            ));
+        };
+        Ok(())
+    }
+
+    /// Читает, компилирует и исполняет один модуль внутри текущего watchdog.
+    fn load_module(&mut self, name: &str) -> LuaResult<LuaValue> {
+        let root = self.require_root.as_ref().ok_or_else(|| {
+            LuaError::new(LuaErrorCode::RuntimeError, "require path is not configured")
+        })?;
+        let path = module_path(root, name)?;
+        let bytes = std::fs::read(&path)
+            .map_err(|error| LuaError::new(LuaErrorCode::RuntimeError, error.to_string()))?;
+        self.verify_required_module(&path, &bytes)?;
+        let source = String::from_utf8(bytes)
+            .map_err(|error| LuaError::new(LuaErrorCode::RuntimeError, error.to_string()))?;
+        let proto = self.compile_source(&path.display().to_string(), &source)?;
+        let values =
+            self.call_value_inner(&LuaValue::Function(LuaClosure::new(proto, Vec::new())), &[])?;
+        Ok(values.into_iter().next().unwrap_or(LuaValue::Bool(true)))
     }
 
     /// Выполняет защищённый вызов `pcall(f, ...)`, пропуская `Timeout` наружу.
@@ -593,4 +667,23 @@ impl LuaVm {
                 .push(results.get(idx).cloned().unwrap_or(LuaValue::Nil));
         }
     }
+}
+
+/// Resolves dotted module names beneath the configured module root.
+fn module_path(root: &std::path::Path, name: &str) -> LuaResult<PathBuf> {
+    let relative = format!("{}.lua", name.replace('.', "/"));
+    let base = root
+        .canonicalize()
+        .map_err(|error| LuaError::new(LuaErrorCode::RuntimeError, error.to_string()))?;
+    let path = base
+        .join(relative)
+        .canonicalize()
+        .map_err(|error| LuaError::new(LuaErrorCode::RuntimeError, error.to_string()))?;
+    if !path.starts_with(&base) {
+        return Err(LuaError::new(
+            LuaErrorCode::RuntimeError,
+            "module path escapes require root",
+        ));
+    }
+    Ok(path)
 }

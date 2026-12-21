@@ -1,12 +1,12 @@
 # UML проекта `dimash`
 
-Обновлено: 2026-12-21 — обновлена диаграмма workspace после добавления `dimash-lua` и статуса `dimash-cli`.
+Обновлено: 2026-12-21 — `dimash-lua` включает VM, адаптеры subsystem traits, файловый `require` и сборщик циклов; `dimash-cli` остаётся запланированным.
 
 ## Компоненты workspace
 
 ```mermaid
 flowchart LR
-    subgraph Implemented["Реализовано (Блоки 0–8, Lua API частично)"]
+    subgraph Implemented["Реализовано (Блоки 0–9, Lua API subsystem hooks)"]
         syntax["dimash-syntax<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         eval["dimash-eval<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         runtime["dimash-runtime<br/>isolated extern C sys/<br/>0 внешних crate'ов"]
@@ -14,10 +14,10 @@ flowchart LR
         context["dimash-context<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         history["dimash-history<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         line["dimash-line<br/>isolated termios sys/<br/>0 внешних crate'ов"]
+        lua["dimash-lua<br/>native bytecode VM<br/>trait adapters + require + cycle GC"]
     end
 
-    subgraph Planned["Запланировано (Блок 9 и части Lua API)"]
-        lua["dimash-lua<br/>native bytecode VM<br/>bridge + loader + hook registry"]
+    subgraph Planned["Запланировано"]
         cli["dimash-cli (запланирован)"]
     end
 

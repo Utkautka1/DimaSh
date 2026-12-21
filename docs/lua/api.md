@@ -29,6 +29,8 @@
 | `dimash-line` | Левый/правый/многострочный промпт, цветовая тема подсветки, провайдеры комплишна, кейбиндинги (`emacs`/`vi`) | `PromptProvider`, `CompletionProvider`, `HighlightTheme`, `KeymapHook`, `LineHooks`, `NoopLineHooks` (реализованы в `dimash-line::hooks`) | `dimash.prompt`, `dimash.completion`, `dimash.theme` |
 | `dimash-cli` | Управление загрузкой конфига (`--no-config`), связывание портов и режимов запуска | `wiring` (адаптеры между `dimash-lua` и остальными крейтами) | `dimash.config` |
 
+Callback `dimash.keymap.map(fn)` получает строковое имя клавиши, режим редактора и режим Vi. Он может вернуть стандартное имя действия (`move_left`, `submit`, `vi_insert` и т. п.), `insert_char:<символ>` для одного Unicode scalar value или `insert_paste:<текст>` для безопасной вставки буфера. Возврат `nil` или неизвестного действия оставляет стандартную раскладку.
+
 ---
 
 ## 3. Реализованный контракт `HintProvider` в `dimash-syntax`
@@ -185,4 +187,4 @@ impl EvalHooks for NoopEvalHooks {}
 
 ## Реализация на текущем HEAD
 
-Реальный набор реализованных типов и ограничений описан в [`dimash-lua.md`](dimash-lua.md). На данном этапе доступны bytecode-VM, базовая stdlib, `HookRegistry`, TrustStore loader и bridge конвертации. Полный Lua 5.4, файловый `require` и все адаптеры `dimash.*` остаются незавершёнными.
+Реальный набор реализованных типов и ограничений описан в [`dimash-lua.md`](dimash-lua.md). Доступны bytecode-VM, `require` с кэшем и TrustStore для проектных модулей, `HookRegistry`, bridge и адаптеры syntax/eval/runtime/data/context/history/line. Текущий движок покрывает подмножество Lua, не полный Lua 5.4; stdlib реализована частично.

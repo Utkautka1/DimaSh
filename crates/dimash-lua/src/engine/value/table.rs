@@ -5,7 +5,7 @@
 //! при чтении и перезаписи ключей.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 
 use crate::error::{LuaError, LuaErrorCode, LuaResult};
 
@@ -103,6 +103,19 @@ impl LuaTable {
             entries: Vec::new(),
             index: HashMap::new(),
         }
+    }
+
+    /// Создаёт зарегистрированную разделяемую таблицу для циклической GC.
+    pub fn shared(self) -> Arc<Mutex<Self>> {
+        let table = Arc::new(Mutex::new(self));
+        register_table(&table);
+        table
+    }
+
+    /// Очищает все записи для sweep недостижимых таблиц.
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.index.clear();
     }
 
     /// Возвращает значение по ключу `LuaValue` или `LuaValue::Nil`, если его нет.
@@ -231,4 +244,27 @@ pub fn lock_table(tbl: &Arc<Mutex<LuaTable>>) -> MutexGuard<'_, LuaTable> {
 /// Возвращает стабильный числовой идентификатор экземпляра таблицы по адресу.
 pub fn table_ptr_id(tbl: &Arc<Mutex<LuaTable>>) -> usize {
     Arc::as_ptr(tbl) as usize
+}
+
+/// Слабый глобальный список таблиц, существующих в разных VM.
+static TABLE_REGISTRY: OnceLock<Mutex<Vec<Weak<Mutex<LuaTable>>>>> = OnceLock::new();
+
+/// Добавляет только слабую ссылку, не меняя время жизни Lua-таблицы.
+fn register_table(table: &Arc<Mutex<LuaTable>>) {
+    let registry = TABLE_REGISTRY.get_or_init(|| Mutex::new(Vec::new()));
+    registry
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .push(Arc::downgrade(table));
+}
+
+/// Снимок живых таблиц для цикла mark/sweep.
+pub(crate) fn registered_tables() -> Vec<Arc<Mutex<LuaTable>>> {
+    let registry = TABLE_REGISTRY.get_or_init(|| Mutex::new(Vec::new()));
+    let mut entries = registry
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let tables = entries.iter().filter_map(Weak::upgrade).collect();
+    entries.retain(|table| table.strong_count() > 0);
+    tables
 }

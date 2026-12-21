@@ -72,3 +72,47 @@ fn init_error_can_be_fixed_and_retried() {
     ));
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn require_loads_adjacent_module_once() {
+    let root = std::env::temp_dir().join(format!("dimash-lua-require-{}", std::process::id()));
+    let _ = fs::create_dir_all(&root);
+    assert!(fs::write(root.join("feature.lua"), "return { value = 17 }").is_ok());
+    let mut vm = LuaVm::new();
+    vm.set_require_root(&root);
+    let result = vm.eval(
+        "main.lua",
+        "local a = require('feature'); local b = require('feature'); return a.value + b.value",
+    );
+    assert!(matches!(result, Ok(values) if values.first().and_then(LuaValue::as_i64) == Some(34)));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn project_require_rejects_untrusted_adjacent_module() {
+    let root =
+        std::env::temp_dir().join(format!("dimash-lua-project-require-{}", std::process::id()));
+    let _ = fs::create_dir_all(&root);
+    let project = root.join(".dimash.lua");
+    let module = root.join("part.lua");
+    let trust_path = root.join("trust.db");
+    assert!(fs::write(&project, "value = require('part')").is_ok());
+    assert!(fs::write(&module, "return 9").is_ok());
+    let mut trust = TrustStore::new(&trust_path);
+    assert!(trust.allow(&project).is_ok());
+    let mut loader = LuaLoader::new(root.join("init.lua"));
+    assert!(loader.load_project(&project, &trust).is_err());
+    assert!(trust.allow(&module).is_ok());
+    assert!(loader.load_project(&project, &trust).is_ok());
+    assert!(matches!(loader.vm().get_global("value"), LuaValue::Int(9)));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn missing_init_keeps_vm_uninitialized() {
+    let root = std::env::temp_dir().join(format!("dimash-lua-lazy-{}", std::process::id()));
+    let mut loader = LuaLoader::new(root.join("missing-init.lua"));
+    assert!(!loader.is_initialized());
+    assert!(loader.load_init().is_ok());
+    assert!(!loader.is_initialized());
+}

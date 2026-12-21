@@ -4,9 +4,11 @@
 //! `.dimash.lua` исполняется только после совпадения пути и SHA-256 в TrustStore.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use dimash_context::trust::TrustStore;
 
+use crate::api::HookRegistry;
 use crate::engine::vm::LuaVm;
 use crate::error::{LuaError, LuaErrorCode};
 use dimash_context::trust::sha256_hex;
@@ -22,7 +24,8 @@ pub struct LoadFailure {
 
 /// Загружает init-файл владельца только при первом запросе конфигурации.
 pub struct LuaLoader {
-    vm: Option<LuaVm>,
+    vm: OnceLock<Arc<Mutex<LuaVm>>>,
+    hooks: OnceLock<HookRegistry>,
     init_path: PathBuf,
     init_loaded: bool,
 }
@@ -31,7 +34,8 @@ impl LuaLoader {
     /// Создаёт незагруженный loader; создание VM откладывается до первого `load_init`.
     pub fn new(init_path: impl Into<PathBuf>) -> Self {
         Self {
-            vm: None,
+            vm: OnceLock::new(),
+            hooks: OnceLock::new(),
             init_path: init_path.into(),
             init_loaded: false,
         }
@@ -77,12 +81,31 @@ impl LuaLoader {
                 "SHA-256 прочитанных байтов не совпадает с доверием".into(),
             ));
         }
-        self.eval_bytes(path, bytes).map(|_| ())
+        self.vm().set_require_trust(Some(trust.clone()));
+        let result = self.eval_bytes(path, bytes).map(|_| ());
+        self.vm().set_require_trust(None);
+        result
+    }
+
+    /// Указывает, создана ли VM; неинициализированный loader сохраняет быстрый старт.
+    pub fn is_initialized(&self) -> bool {
+        self.vm.get().is_some()
     }
 
     /// Возвращает общую VM для вызова зарегистрированных Lua-хуков.
-    pub fn vm(&mut self) -> &mut LuaVm {
-        self.vm.get_or_insert_with(LuaVm::new)
+    pub fn vm(&self) -> MutexGuard<'_, LuaVm> {
+        let vm = self.vm.get_or_init(|| Arc::new(Mutex::new(LuaVm::new())));
+        lock_recover(vm)
+    }
+
+    /// Возвращает общие адаптеры callbacks, подключённые к той же VM.
+    pub fn hooks(&self) -> &HookRegistry {
+        self.hooks.get_or_init(|| {
+            let vm = self.vm.get_or_init(|| Arc::new(Mutex::new(LuaVm::new())));
+            let hooks = HookRegistry::new(Arc::clone(vm));
+            hooks.install_api();
+            hooks
+        })
     }
 
     fn eval_file(&mut self, path: &Path) -> Result<(), LoadFailure> {
@@ -93,12 +116,18 @@ impl LuaLoader {
     fn eval_bytes(&mut self, path: &Path, bytes: Vec<u8>) -> Result<(), LoadFailure> {
         let source =
             String::from_utf8(bytes).map_err(|error| self.failure(path, error.to_string()))?;
-        self.vm()
-            .eval(&path.display().to_string(), &source)
+        let _ = self.hooks();
+        let mut vm = self.vm();
+        if let Some(parent) = path.parent() {
+            vm.set_require_root(parent.to_path_buf());
+        }
+        vm.eval(&path.display().to_string(), &source)
             .map_err(|error| LoadFailure {
                 path: path.to_path_buf(),
                 error,
             })?;
+        drop(vm);
+        self.hooks().sync_config_timeout();
         Ok(())
     }
 
@@ -115,4 +144,9 @@ impl LuaLoader {
             ),
         }
     }
+}
+
+/// Recovers poisoned VM locks because callbacks return errors instead of panicking.
+fn lock_recover(vm: &Arc<Mutex<LuaVm>>) -> MutexGuard<'_, LuaVm> {
+    vm.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }

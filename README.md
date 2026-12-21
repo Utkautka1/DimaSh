@@ -53,4 +53,4 @@ cargo doc --workspace --no-deps
 See [`docs/README.md`](docs/README.md) for the full documentation map.
 
 
-> Lua customization is under active development; see [the current `dimash-lua` status](docs/lua/dimash-lua.md) for implemented APIs and limits.
+> The native Lua VM, `dimash.*` namespaces, subsystem hook adapters, adjacent-file `require`, and cycle collection are implemented. The language and standard library remain a documented Lua subset; see [the `dimash-lua` API and limits](docs/lua/dimash-lua.md).

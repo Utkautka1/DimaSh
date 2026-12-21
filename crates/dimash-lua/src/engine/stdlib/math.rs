@@ -32,7 +32,7 @@ pub fn build_table() -> Arc<Mutex<LuaTable>> {
         LuaValue::from_native("math.tointeger", fn_tointeger),
     );
     t.set_str("fmod", LuaValue::from_native("math.fmod", fn_fmod));
-    Arc::new(Mutex::new(t))
+    t.shared()
 }
 
 /// Извлекает обязательный числовой аргумент как `f64`.

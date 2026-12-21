@@ -17,7 +17,7 @@ pub fn build_table() -> Arc<Mutex<LuaTable>> {
     t.set_str("remove", LuaValue::from_native("table.remove", fn_remove));
     t.set_str("concat", LuaValue::from_native("table.concat", fn_concat));
     t.set_str("unpack", LuaValue::from_native("table.unpack", fn_unpack));
-    Arc::new(Mutex::new(t))
+    t.shared()
 }
 
 /// Проверяет первый аргумент как таблицу.

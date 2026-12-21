@@ -12,8 +12,18 @@ use crate::terminal::key::KeyEvent;
 
 /// Провайдер пользовательского промпта (например, Lua-функция).
 pub trait PromptProvider: Send + Sync {
-    /// Формирует строку промпта для текущего контекста оболочки.
+    /// Формирует левую строку промпта для текущего контекста оболочки.
     fn render_prompt(&self, ctx: &PromptContext) -> LineResult<String>;
+
+    /// Формирует правый промпт; `None` оставляет область пустой.
+    fn render_right_prompt(&self, _ctx: &PromptContext) -> LineResult<Option<String>> {
+        Ok(None)
+    }
+
+    /// Формирует многострочный prompt; по умолчанию использует левый prompt.
+    fn render_multiline_prompt(&self, ctx: &PromptContext) -> LineResult<String> {
+        self.render_prompt(ctx)
+    }
 }
 
 /// Провайдер пользовательских кандидатов автодополнения.

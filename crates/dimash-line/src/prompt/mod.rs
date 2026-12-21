@@ -96,7 +96,12 @@ impl PromptEngine {
                 warning: None,
             };
         };
-        match run_prompt_with_timeout(ext, ctx.clone(), self.timeout) {
+        let render = if ctx.multiline {
+            run_multiline_with_timeout(ext, ctx.clone(), self.timeout)
+        } else {
+            run_prompt_with_timeout(ext, ctx.clone(), self.timeout)
+        };
+        match render {
             Ok(text) => PromptResult {
                 text,
                 used_fallback: false,
@@ -109,6 +114,39 @@ impl PromptEngine {
             },
         }
     }
+
+    /// Вызывает правый prompt с тем же лимитом и возвращает `None` при штатном отсутствии.
+    pub fn render_right(
+        &self,
+        ctx: &PromptContext,
+        provider: Option<Arc<dyn PromptProvider>>,
+    ) -> LineResult<Option<String>> {
+        let Some(provider) = provider else {
+            return Ok(None);
+        };
+        run_right_prompt_with_timeout(provider, ctx.clone(), self.timeout)
+    }
+}
+
+fn run_multiline_with_timeout(
+    provider: Arc<dyn PromptProvider>,
+    ctx: PromptContext,
+    timeout: Duration,
+) -> LineResult<String> {
+    run_prompt_with_timeout_kind(provider, ctx, timeout, true)
+}
+
+fn run_right_prompt_with_timeout(
+    provider: Arc<dyn PromptProvider>,
+    ctx: PromptContext,
+    timeout: Duration,
+) -> LineResult<Option<String>> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let _ = tx.send(provider.render_right_prompt(&ctx));
+    });
+    rx.recv_timeout(timeout)
+        .unwrap_or_else(|_| Err(LineError::timeout("правый prompt превысил таймаут")))
 }
 
 fn run_prompt_with_timeout(
@@ -116,9 +154,23 @@ fn run_prompt_with_timeout(
     ctx: PromptContext,
     timeout: Duration,
 ) -> LineResult<String> {
+    run_prompt_with_timeout_kind(provider, ctx, timeout, false)
+}
+
+fn run_prompt_with_timeout_kind(
+    provider: Arc<dyn PromptProvider>,
+    ctx: PromptContext,
+    timeout: Duration,
+    multiline: bool,
+) -> LineResult<String> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
-        let _ = tx.send(provider.render_prompt(&ctx));
+        let result = if multiline {
+            provider.render_multiline_prompt(&ctx)
+        } else {
+            provider.render_prompt(&ctx)
+        };
+        let _ = tx.send(result);
     });
     match rx.recv_timeout(timeout) {
         Ok(res) => res,

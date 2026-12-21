@@ -92,8 +92,8 @@
 ## [Unreleased]
 
 ### Added
-- Добавлен crate `dimash-lua` с нативной bytecode-VM, watchdog, bridge конвертаций, реестром callbacks и загрузкой доверенных проектных конфигов.
-- Добавлены unit и интеграционные тесты Lua VM, ошибок, циклов bridge, TrustStore и watchdog.
+- Добавлен crate `dimash-lua` с нативной bytecode-VM, watchdog, cycle collector, bridge, соседним `require` и TrustStore-проверкой project modules. Реализованы `dimash.*` namespaces и адаптеры syntax/eval/runtime/data/context/history/line.
+- Добавлены unit и интеграционные тесты Lua VM, всех групп callback, циклов GC/bridge, TrustStore, `require` и watchdog; добавлен microbenchmark холодного VM и кэшированного hook.
 
 ### Fixed
 - Парсер Lua пропускает разделительные `;` в блоках.

@@ -53,4 +53,4 @@ cargo doc --workspace --no-deps
 Карта документации находится в [`docs/README.md`](docs/README.md).
 
 
-> Lua customization is under active development; see [the current `dimash-lua` status](docs/lua/dimash-lua.md) for implemented APIs and limits.
+> Нативная Lua-VM, пространства имён `dimash.*`, адаптеры хуков подсистем, файловый `require` и сборщик циклов реализованы. Язык и стандартная библиотека остаются документированным подмножеством Lua; см. [API и ограничения `dimash-lua`](docs/lua/dimash-lua.md).

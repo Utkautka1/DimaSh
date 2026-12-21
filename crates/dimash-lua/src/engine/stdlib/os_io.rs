@@ -24,7 +24,7 @@ pub fn build_os_table() -> Arc<Mutex<LuaTable>> {
     t.set_str("clock", LuaValue::from_native("os.clock", fn_clock));
     t.set_str("time", LuaValue::from_native("os.time", fn_time));
     t.set_str("date", LuaValue::from_native("os.date", fn_date));
-    Arc::new(Mutex::new(t))
+    t.shared()
 }
 
 /// Собирает таблицу `io` с функцией `write`.
@@ -34,7 +34,7 @@ pub fn build_io_table(sink: OutputSinkCell) -> Arc<Mutex<LuaTable>> {
         "write",
         LuaValue::from_native("io.write", move |args| fn_io_write(&sink, args)),
     );
-    Arc::new(Mutex::new(t))
+    t.shared()
 }
 
 /// Возвращает значение переменной окружения или `nil` (`os.getenv`).

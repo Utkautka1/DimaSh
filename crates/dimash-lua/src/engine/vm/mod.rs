@@ -6,12 +6,17 @@
 
 mod exec;
 mod frame;
+mod gc;
 mod ops;
 
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+
+use dimash_context::trust::TrustStore;
 
 use crate::engine::ast;
 use crate::engine::bytecode::FunctionProto;
@@ -40,6 +45,11 @@ pub struct LuaVm {
     output_sink: OutputSinkCell,
     pcall_marker: NativeMarker,
     xpcall_marker: NativeMarker,
+    require_marker: NativeMarker,
+    collect_marker: NativeMarker,
+    require_root: Option<PathBuf>,
+    module_cache: HashMap<String, LuaValue>,
+    require_trust: Option<TrustStore>,
 }
 
 impl Default for LuaVm {
@@ -51,11 +61,20 @@ impl Default for LuaVm {
 impl LuaVm {
     /// Создаёт новый экземпляр `LuaVm`, устанавливает stdlib, `_G`, `pcall` и `xpcall`.
     pub fn new() -> Self {
-        let globals = Arc::new(Mutex::new(LuaTable::new()));
+        let globals = LuaTable::new().shared();
         let output_sink: OutputSinkCell = Arc::new(Mutex::new(None));
         let pcall_nf = make_vm_marker("pcall");
         let xpcall_nf = make_vm_marker("xpcall");
-        install_globals(&globals, &output_sink, &pcall_nf, &xpcall_nf);
+        let require_nf = make_vm_marker("require");
+        let collect_nf = make_vm_marker("collectgarbage");
+        install_globals(
+            &globals,
+            &output_sink,
+            &pcall_nf,
+            &xpcall_nf,
+            &require_nf,
+            &collect_nf,
+        );
         Self {
             globals,
             stack: Vec::with_capacity(64),
@@ -66,7 +85,22 @@ impl LuaVm {
             output_sink,
             pcall_marker: pcall_nf.func,
             xpcall_marker: xpcall_nf.func,
+            require_marker: require_nf.func,
+            collect_marker: collect_nf.func,
+            require_root: None,
+            module_cache: HashMap::new(),
+            require_trust: None,
         }
+    }
+
+    /// Назначает каталог для Lua `require`; по умолчанию используется каталог init.lua.
+    pub fn set_require_root(&mut self, root: impl Into<PathBuf>) {
+        self.require_root = Some(root.into());
+    }
+
+    /// Требует allowlist проверки для `require` модулей проектного конфига.
+    pub fn set_require_trust(&mut self, trust: Option<TrustStore>) {
+        self.require_trust = trust;
     }
 
     /// Возвращает разделяемую таблицу глобальных переменных (`_G`).
@@ -144,6 +178,7 @@ impl LuaVm {
             self.unwind_to(saved_frames, saved_stack);
         }
         self.watchdog = prev;
+        let _ = self.collect_cycles();
         result
     }
 
@@ -167,7 +202,9 @@ impl LuaVm {
         timeout: TimeoutConfig,
     ) -> LuaResult<Vec<LuaValue>> {
         let proto = self.compile_source(source_name, code)?;
-        self.exec_proto_with_timeout(proto, &[], timeout)
+        let result = self.exec_proto_with_timeout(proto, &[], timeout);
+        let _ = self.collect_cycles();
+        result
     }
 
     /// Формирует стектрейс от самого глубокого кадра к точке входа.
@@ -240,10 +277,14 @@ fn install_globals(
     output_sink: &OutputSinkCell,
     pcall_nf: &NativeFunc,
     xpcall_nf: &NativeFunc,
+    require_nf: &NativeFunc,
+    collect_nf: &NativeFunc,
 ) {
     let mut g = lock_table(globals);
     install_stdlib_with_sink(&mut g, Arc::clone(output_sink));
     g.set_str("pcall", LuaValue::NativeFn(pcall_nf.clone()));
     g.set_str("xpcall", LuaValue::NativeFn(xpcall_nf.clone()));
+    g.set_str("require", LuaValue::NativeFn(require_nf.clone()));
+    g.set_str("collectgarbage", LuaValue::NativeFn(collect_nf.clone()));
     g.set_str("_G", LuaValue::Table(Arc::clone(globals)));
 }
