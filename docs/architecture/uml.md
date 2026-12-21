@@ -1,17 +1,17 @@
 # UML проекта `dimash`
 
-Обновлено: 2026-12-21 — добавлена полная диаграмма реализованного крейта `dimash-syntax` и статус планируемых крейтов workspace.
+Обновлено: 2026-12-21 — добавлена полная диаграмма реализованных крейтов `dimash-syntax` и `dimash-eval`, а также статус планируемых крейтов workspace.
 
 ## Компоненты workspace
 
 ```mermaid
 flowchart LR
-    subgraph Implemented["Реализовано (v0.1)"]
+    subgraph Implemented["Реализовано (v0.1–v0.2)"]
         syntax["dimash-syntax<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
+        eval["dimash-eval<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
     end
 
     subgraph Planned["Запланировано (Roadmap v0.1–v0.5)"]
-        eval["dimash-eval (запланирован)"]
         context["dimash-context (запланирован)"]
         data["dimash-data (запланирован)"]
         runtime["dimash-runtime (запланирован)"]
@@ -34,13 +34,14 @@ flowchart LR
     context -.-> line
     history -.-> line
     runtime -.-> lua
-    eval -.-> lua
+    eval --> lua
     context -.-> lua
     data -.-> lua
     history -.-> lua
     line -.-> lua
     lua -.-> cli
     runtime -.-> cli
+    eval --> cli
 ```
 
 ## Поток данных внутри `dimash-syntax`
@@ -324,4 +325,152 @@ classDiagram
     Diagnostic *-- Span
     HintProvider <|.. DefaultHintProvider
     HintProvider ..> DiagnosticCode
+```
+
+## Классы и типы `dimash-eval`
+
+```mermaid
+classDiagram
+    %% === value ===
+    class EvalValue {
+        <<enum>>
+        Null
+        Bool(bool)
+        Int(i64)
+        Float(f64)
+        Str(String)
+        List(Vec~EvalValue~)
+        Map(BTreeMap~String_EvalValue~)
+        +type_name() str
+        +is_truthy() bool
+        +to_arg_string() String
+        +to_exit_code() i32
+    }
+
+    %% === error ===
+    class EvalErrorCode {
+        <<enum>>
+        E0201 CommandFailed
+        E0202 UndefinedVariable
+        E0203 TypeMismatch
+        E0204 DivisionByZero
+        E0205 IntegerOverflow
+        E0206 IndexOutOfBounds
+        E0207 MaxCallDepthExceeded
+        E0208 MaxAliasDepthExceeded
+        E0209 AliasCycleDetected
+        E0210 ArityMismatch
+        E0211 UndefinedFunction
+        E0212 SubstLimitExceeded
+        E0213 HookAborted
+        E0214 InvalidControlFlow
+        +as_str() str
+        +default_hint() str
+    }
+    class EvalError {
+        +EvalErrorCode code
+        +EvalErrorKind kind
+        +String message
+        +Span span
+        +i32 exit_code
+        +Vec~StackFrame~ stack_trace
+        +to_value() EvalValue
+    }
+    EvalError *-- EvalErrorCode
+    EvalError ..> EvalValue
+
+    %% === hooks ===
+    class EvalHooks {
+        <<trait>>
+        +on_eval_start(stmt_kind, span) Result
+        +on_eval_error(error)
+        +on_var_missing(name, span) Option~EvalValue~
+        +strict_errors_override() Option~bool~
+        +call_external_fn(name, args, span) Option~Result~
+    }
+    class NoopEvalHooks
+    EvalHooks <|.. NoopEvalHooks
+
+    %% === scope / alias / func ===
+    class ScopeStack {
+        +new()$ ScopeStack
+        +push_frame()
+        +pop_frame() bool
+        +define_local(name, val)
+        +export(name, val)
+        +unset(name) bool
+        +get(name) Option~EvalValue~
+        +env_snapshot() BTreeMap
+        +env_diff(before, after)$ EnvDiff
+    }
+    class AliasTable {
+        +MAX_ALIAS_DEPTH = 16$
+        +set(name, expansion)
+        +expand(name, max_depth, span) Result~String~
+    }
+    class FunctionTable {
+        +register(def)
+        +get(name) Option~FunctionDef~
+    }
+    class CallDepthGuard {
+        +MAX_CALL_DEPTH = 64$
+        +enter(name, span) Result
+        +exit()
+    }
+
+    %% === executor ===
+    class CommandExecutor {
+        <<trait>>
+        +execute(req) Result~CommandOutput~
+        +execute_pipeline(stages) Result~CommandOutput~
+        +execute_legacy_sh(script, args, env, cwd, span) Result~CommandOutput~
+    }
+    class CommandRequest {
+        +String name
+        +Vec~String~ args
+        +Vec~EnvPair~ env
+        +Vec~RedirectSpec~ redirects
+        +bool background
+        +bool capture_stdout
+        +Span span
+    }
+    class CommandOutput {
+        +i32 exit_code
+        +Vec~u8~ stdout
+        +Vec~u8~ stderr
+    }
+    CommandExecutor ..> CommandRequest
+    CommandExecutor ..> CommandOutput
+
+    %% === control ===
+    class EvalConfig {
+        +bool strict_errors
+        +usize max_call_depth
+        +usize max_alias_depth
+        +usize max_subst_bytes
+        +bool unset_var_is_error
+    }
+    class Evaluator {
+        +ScopeStack scope
+        +AliasTable aliases
+        +FunctionTable functions
+        +E executor
+        +H hooks
+        +EvalConfig config
+        +i32 last_exit_code
+        +eval_program(program) Result~EvalValue~
+        +eval_block(block) Result~ControlFlow~
+        +eval_stmt(stmt) Result~ControlFlow~
+        +call_function(name, args, span) Result~EvalValue~
+        +eval_expr_in(expr) Result~EvalValue~
+    }
+    Evaluator *-- ScopeStack
+    Evaluator *-- AliasTable
+    Evaluator *-- FunctionTable
+    Evaluator *-- CallDepthGuard
+    Evaluator *-- EvalConfig
+    Evaluator --> CommandExecutor
+    Evaluator --> EvalHooks
+    Evaluator ..> EvalError
+    Evaluator ..> EvalValue
 ```

@@ -20,3 +20,17 @@
   - `diagnostics/`: коды `E0101`–`E0109`, `Severity`, `Diagnostic`, `DiagnosticLabel`, `format_diagnostic`, `HintProvider` и `DefaultHintProvider` (точка кастомизации из Lua).
   - Тесты: 30 unit-тестов и 8 интеграционных тестов (`syntax_integration`).
 - **Архитектурное решение по `dimash-lua`:** зафиксирована **нативная Lua bytecode-VM с нуля на чистом Rust** (100% без внешних библиотек, `#![forbid(unsafe_code)]`).
+- **Блок 2 — `dimash-eval` (`#![forbid(unsafe_code)]`, 0 внешних crate'ов, 0 паник в prod):**
+  - `value/`: `EvalValue` (`Null`, `Bool`, `Int`, `Float`, `Str`, `List`, `Map`), строгие `is_truthy` и равенство без shell-магии (`"" != 0`), checked-арифметика (`DivisionByZero`, `IntegerOverflow`).
+  - `error/`: коды `E0201`–`E0214`, `EvalErrorKind`, `StackFrame`, `EvalError` (`to_value` для `catch err`), `format_eval_error` поверх `dimash_syntax::SourceFile`.
+  - `hooks/`: trait `EvalHooks` (`on_eval_start`, `on_eval_error`, `on_var_missing`, `strict_errors_override`, `call_external_fn`) и `NoopEvalHooks`.
+  - `scope/`: `ScopeStack` (изоляция `let` по кадрам, защита глобального кадра, явный `export`/`unset`, `env_snapshot`, `env_diff`).
+  - `alias/`: `AliasTable` с раскрытием только имени команды, защитой от циклов (`AliasCycleDetected`) и лимитом `MAX_ALIAS_DEPTH = 16`.
+  - `func/`: `FunctionDef`, `FunctionTable`, `CallDepthGuard` с лимитом `MAX_CALL_DEPTH = 64`.
+  - `executor/`: порт `CommandExecutor` (`execute`, `execute_pipeline`, `execute_legacy_sh`), `CommandRequest`, `CommandOutput`, `RedirectSpec`.
+  - `expand/`: явное раскрытие без word splitting, чистый Rust glob-матчер (`*`, `?`, `[...]`) только для `WordPart::GlobPattern`, `$(cmd)` с обрезкой `\r\n` и лимитом `MAX_SUBST_BYTES = 16 МиБ`.
+  - `expr/`: вычисление выражений с коротким замыканием `and`/`or`, индексацией, списками, записями и внешними вызовами через хуки.
+  - `control/`: `Evaluator<E, H>`, `EvalConfig`, `ControlFlow`, строгая модель ошибок, `if/else if/else`, `for`, `while`, `match` с guard, `try/catch`, `&&`/`||` как явная обработка статуса, `Pipeline`, `Background`.
+  - `legacy/`: явный мост `run_legacy_sh` к `/bin/sh -c` с пробросом только экспортированных переменных.
+  - Документация `docs/eval/dimash-eval.md`, обновление `docs/architecture/{overview,uml}.md`, `docs/lua/api.md`, `docs/README.md`.
+  - Тесты: 41 unit-тест и 11 интеграционных тестов (`eval_integration`).

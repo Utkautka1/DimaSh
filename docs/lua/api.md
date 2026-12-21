@@ -21,7 +21,7 @@
 | Крейт | Что можно кастомизировать из Lua | Целевые trait-хуки / порты | Пространство имён в `dimash.*` |
 | --- | --- | --- | --- |
 | `dimash-syntax` | Подсказки к кодам диагностики, анализ AST внешними линтерами/подсветкой | `HintProvider` (объявлен в `dimash-syntax::diagnostics`) | `dimash.diagnostics` / read-only AST |
-| `dimash-eval` | Реакция на старт/ошибку вычисления, отсутствующие переменные, строгий режим (`fail_fast`), вызов Lua-функций из выражений | `EvalHooks` (`on_eval_start`, `on_eval_error`, `on_var_missing`) | `dimash.hooks`, `dimash.config` |
+| `dimash-eval` | Реакция на старт/ошибку вычисления, отсутствующие переменные, строгий режим (`fail_fast`), вызов Lua-функций из выражений | `EvalHooks` + `NoopEvalHooks` (реализованы в `dimash-eval::hooks`) | `dimash.hooks`, `dimash.config` |
 | `dimash-runtime` | Перехват до/после запуска процесса, пользовательские встроенные команды (builtins), обёртки | `RuntimeHooks` (`preexec`, `postexec`), `BuiltinRegistry` | `dimash.hooks`, `dimash.builtin` |
 | `dimash-data` | Собственные операторы пайплайна, пользовательские предикаты/компараторы, формат и тема таблиц (`to-table`) | `DataOperator`, `TableFormatter` | `dimash.data`, `dimash.theme` |
 | `dimash-context` | Собственные детекторы контекстов (маркеры, env, SSH), профили, правила AST-guard и шаблоны подтверждения | `ContextDetector`, `GuardRule` | `dimash.context`, `dimash.guard` |

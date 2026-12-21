@@ -8,6 +8,7 @@
 
 - **Блок 0 (Workspace и CI):** готов (`Cargo.toml`, строгие workspace-линты, GitHub Actions CI, каркас документации).
 - **Блок 1 (`dimash-syntax`):** завершён — `#![forbid(unsafe_code)]`, без `unwrap`/`expect`/`panic!`, модули `span`, `token`, `lexer`, `ast`, `parser` и `diagnostics` (`E0101`–`E0109`) с точными `line:col` и переопределяемыми через Lua подсказками `HintProvider` (30 unit-тестов + 8 интеграционных тестов).
+- **Блок 2 (`dimash-eval`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних зависимостей, строгая модель ошибок (`E0201`–`E0214`), лексические области видимости (`ScopeStack`), явное раскрытие (без word splitting, чистый Rust glob), `AliasTable`, `FunctionTable` + `CallDepthGuard`, порт `CommandExecutor` для моков, `EvalHooks` и явный мост к `/bin/sh` (41 unit-тест + 11 интеграционных тестов).
 
 ## Ключевые принципы
 
@@ -24,7 +25,8 @@ dimash/
 ├── .github/workflows/ci.yml   # Проверки fmt, clippy, test, doc
 ├── docs/                      # Подробная документация для разработчиков и ИИ
 └── crates/
-    └── dimash-syntax/         # Лексер, AST, парсер, диагностика (#![forbid(unsafe_code)])
+    ├── dimash-syntax/         # Лексер, AST, парсер, диагностика (#![forbid(unsafe_code)])
+    └── dimash-eval/           # Вычислитель, scope, строгие ошибки, хуки (#![forbid(unsafe_code)])
 ```
 
 ## Локальные проверки

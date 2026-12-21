@@ -2,7 +2,7 @@
 
 Документ описывает целевую архитектуру командного интерпретатора **`dimash`**, границы между крейтами, поток данных, политику безопасности (`unsafe` и лимиты), правила линтинга, CI и пошаговые рецепты расширения.
 
-> **Текущее состояние репозитория:** проект находится в начальной фазе (`v0.1`). В корневом [`../../Cargo.toml`](../../Cargo.toml) сейчас подключён первый крейт `crates/dimash-syntax`. Остальные крейты описаны ниже как **целевая архитектура** (Roadmap `v0.1`–`v0.5`), чтобы все модули создавались по единому контракту.
+> **Текущее состояние репозитория:** в корневом [`../../Cargo.toml`](../../Cargo.toml) подключены крейты `crates/dimash-syntax` (Блок 1) и `crates/dimash-eval` (Блок 2). Остальные крейты описаны ниже как **целевая архитектура** (Roadmap `v0.1`–`v0.5`), чтобы все модули создавались по единому контракту.
 
 ---
 
@@ -91,8 +91,8 @@ graph TD
 
 | Крейт | Этап | Статус | Ответственность | `unsafe`-политика | Внутренние зависимости | Точка расширения Lua |
 | --- | --- | --- | --- | --- | --- | --- |
-| `dimash-syntax` | `v0.1`→`v0.2` | В работе (`span/`, `token/`, `lib.rs`) | Лексер, парсер, AST с `Span`, диагностика ошибок, `Incomplete` для многострочного ввода | `#![forbid(unsafe_code)]` | Нет (только `std`) | `HintProvider`, read-only доступ к AST и диагностике |
-| `dimash-eval` | `v0.2` | Запланирован | Вычислитель выражений, `ScopeStack`, явное раскрытие `$var`/`$(cmd)`, control flow, строгие ошибки, лимиты рекурсии и алиасов, мост к `/bin/sh` | `#![forbid(unsafe_code)]` | `dimash-syntax` | `on_eval_start`, `on_eval_error`, `on_var_missing`, strict-политика |
+| `dimash-syntax` | `v0.1`→`v0.2` | Реализован | Лексер, парсер, AST с `Span`, диагностика ошибок (`E0101`–`E0109`), `Incomplete` для многострочного ввода | `#![forbid(unsafe_code)]` | Нет (только `std`) | `HintProvider`, read-only доступ к AST и диагностике |
+| `dimash-eval` | `v0.2` | Реализован | Вычислитель выражений, `ScopeStack`, явное раскрытие `$var`/`$(cmd)`/glob, control flow, строгие ошибки (`E0201`–`E0214`), лимиты рекурсии и алиасов, мост к `/bin/sh` | `#![forbid(unsafe_code)]` | `dimash-syntax` | `EvalHooks` (`on_eval_start`, `on_eval_error`, `on_var_missing`, `strict_errors_override`, `call_external_fn`) |
 | `dimash-runtime` | `v0.1` | Запланирован | `PATH`-кэш, RAII `OwnedFd`, `fork`/`exec`, `waitpid`, пайплайны, job control (`pgid`/TTY), сигналы, builtins | Изолированный минимум `extern "C"` с `// SAFETY:` | Нет (общается с `eval`/`context`/`data` через порты) | `preexec`, `postexec`, пользовательские Lua-builtins |
 | `dimash-data` | `v0.5` | Запланирован | `DataStream::{Bytes, Value}`, `DataValue`, операторы `where`/`select`/`sort`/`take`, нативные JSON/JSONL/таблицы | `#![forbid(unsafe_code)]` | `dimash-syntax` (для предикатов) | Кастомные операторы пайплайна, компараторы, стиль `to-table` |
 | `dimash-context` | `v0.4` | Запланирован | Детектор контекстов (директория/env/SSH), профили `dev`/`prod`, trust/allowlist с нативным SHA-256, статический AST-guard (`off`/`warn`/`block`) | `#![forbid(unsafe_code)]` | `dimash-syntax` | Кастомные детекторы контекстов и правила AST-guard |

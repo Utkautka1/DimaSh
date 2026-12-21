@@ -13,8 +13,8 @@
 | [`architecture/overview.md`](architecture/overview.md) | Архитектура workspace, DAG крейтов, поток данных, линты, CI, рецепты | Готов |
 | [`lua/api.md`](lua/api.md) | Архитектурный контракт полной Lua-кастомизации, trait-хуки, выбор движка | Готов |
 | [`syntax/dimash-syntax.md`](syntax/dimash-syntax.md) | Грамматика (EBNF), токены, AST, правила раскрытия, коды диагностики, рецепты | Готов |
-| [`architecture/uml.md`](architecture/uml.md) | Mermaid UML-диаграмма проекта (`dimash-syntax` + статус будущих крейтов) | Готов |
-| `eval.md` | Вычислитель, области видимости, строгая модель ошибок, лимиты рекурсии | Запланирован (Этап `v0.2`) |
+| [`architecture/uml.md`](architecture/uml.md) | Mermaid UML-диаграмма проекта (`dimash-syntax`, `dimash-eval` + статус будущих крейтов) | Готов |
+| [`eval/dimash-eval.md`](eval/dimash-eval.md) | Вычислитель, области видимости, строгие ошибки (`E0201`–`E0214`), `CommandExecutor`, рецепты | Готов |
 | `runtime.md` | Процессы, пайпы, редиректы, job control, сигналы, RAII `fd`, builtins | Запланирован (Этап `v0.1`) |
 | `data.md` | Гибридные пайплайны `Bytes`/`Value`, операторы, нативные JSON/JSONL-кодеки | Запланирован (Этап `v0.5`) |
 | `context-guard.md` | Контексты, trust/allowlist (SHA-256), статический AST-guard | Запланирован (Этап `v0.4`) |
@@ -175,7 +175,7 @@ pub struct Span {
 | Поток данных от ввода строки до `exit code` | [`architecture.md#4-сквозной-поток-данных`](architecture/overview.md#4-сквозной-поток-данных) |
 | Какие линты включены и что гоняет CI | [`architecture/overview.md#7-workspace-линты-и-ci`](architecture/overview.md#7-workspace-линты-и-ci) и [`../Cargo.toml`](../Cargo.toml) |
 | Как расширять `dimash` через Lua и писать trait-хуки | [`lua/api.md`](lua/api.md) |
-| Контракт подсказок диагностики `HintProvider` | [`lua-api.md#3-реализованный-контракт-hintprovider-в-dimash-syntax`](lua/api.md#3-реализованный-контракт-hintprovider-в-dimash-syntax) |
+| Контракт хуков `EvalHooks` в `dimash-eval` | [`lua/api.md`](lua/api.md) |
 | Архитектурное решение по бэкенду `dimash-lua` (нативная Rust Lua VM) | [`lua-api.md#5-принятое-архитектурное-решение-бэкенд-dimash-lua`](lua/api.md#5-принятое-архитектурное-решение-бэкенд-dimash-lua) |
 | Настройки компиляции workspace и profile release | [`../Cargo.toml`](../Cargo.toml) |
 | Конфигурация GitHub Actions CI | [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) |
