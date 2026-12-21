@@ -15,7 +15,7 @@
 | [`syntax/dimash-syntax.md`](syntax/dimash-syntax.md) | Грамматика (EBNF), токены, AST, правила раскрытия, коды диагностики, рецепты | Готов |
 | [`architecture/uml.md`](architecture/uml.md) | Mermaid UML-диаграмма проекта (`dimash-syntax`, `dimash-eval` + статус будущих крейтов) | Готов |
 | [`eval/dimash-eval.md`](eval/dimash-eval.md) | Вычислитель, области видимости, строгие ошибки (`E0201`–`E0214`), `CommandExecutor`, рецепты | Готов |
-| `runtime.md` | Процессы, пайпы, редиректы, job control, сигналы, RAII `fd`, builtins | Запланирован (Этап `v0.1`) |
+| [`runtime/dimash-runtime.md`](runtime/dimash-runtime.md) | Процессы, пайпы, редиректы, job control, сигналы, RAII `fd`, builtins, `SAFETY` | Готов |
 | `data.md` | Гибридные пайплайны `Bytes`/`Value`, операторы, нативные JSON/JSONL-кодеки | Запланирован (Этап `v0.5`) |
 | `context-guard.md` | Контексты, trust/allowlist (SHA-256), статический AST-guard | Запланирован (Этап `v0.4`) |
 | `history.md` | Формат JSONL-истории, поиск, снапшоты «чёрного ящика», маскирование секретов | Запланирован (Этап `v0.3`) |
@@ -190,7 +190,7 @@ pub struct Span {
 | **Добавить токен или ключевое слово** | `crates/dimash-syntax/src/token/`, `lexer/`, при необходимости `parser/` и `ast/` | Snapshot-тесты AST, подсветка, `docs/syntax/dimash-syntax.md` |
 | **Изменить текст/логику ошибки парсера** | `crates/dimash-syntax/src/diagnostics/` (и `parser/`, если меняется место срабатывания) | Код диагностики стабилен, `HintProvider` сохраняет контракт, тест форматирования |
 | **Добавить управляющую конструкцию языка** | `dimash-syntax` (`token`/`ast`/`parser`) → `dimash-eval` (`control/`) → `dimash-context` (`guard/analyzer.rs`) | Обход AST в guard, строгая модель ошибок, тесты `Incomplete` |
-| **Добавить builtin-команду** | `crates/dimash-runtime/src/builtin/` + проброс порта в `dimash-cli/src/wiring/` (если нужен `history`/`guard`/`context`) | Работа внутри пайпа, восстановление `fd`, `docs/runtime.md` |
+| **Добавить builtin-команду** | `crates/dimash-runtime/src/builtin/` + проброс порта в `dimash-cli/src/wiring/` (если нужен `history`/`guard`/`context`) | Работа внутри пайпа, восстановление `fd`, [`runtime/dimash-runtime.md`](runtime/dimash-runtime.md) |
 | **Добавить оператор для `Value`-пайплайна** | `crates/dimash-data/src/ops/` (и `predicate/`, если нужна фильтрация) + регистрация в `dimash-cli/src/wiring/` | Пустые/смешанные таблицы, `EPIPE`, `docs/data.md` |
 | **Добавить правило AST-guard** | `crates/dimash-context/src/guard/rules.rs` + тесты в `analyzer.rs` | Вложенные `$(...)`/`if`, режимы `off`/`warn`/`block`, `docs/context-guard.md` |
 | **Добавить точку расширения Lua** | Trait-порт в целевом крейте (`hooks/`) → биндинг в `dimash-lua/src/api/` → связывание в `dimash-cli/src/wiring/` | Нет цикла зависимостей, настраиваемый таймаут, обновить [`lua/api.md`](lua/api.md) |

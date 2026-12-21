@@ -22,7 +22,7 @@
 | --- | --- | --- | --- |
 | `dimash-syntax` | Подсказки к кодам диагностики, анализ AST внешними линтерами/подсветкой | `HintProvider` (объявлен в `dimash-syntax::diagnostics`) | `dimash.diagnostics` / read-only AST |
 | `dimash-eval` | Реакция на старт/ошибку вычисления, отсутствующие переменные, строгий режим (`fail_fast`), вызов Lua-функций из выражений | `EvalHooks` + `NoopEvalHooks` (реализованы в `dimash-eval::hooks`) | `dimash.hooks`, `dimash.config` |
-| `dimash-runtime` | Перехват до/после запуска процесса, пользовательские встроенные команды (builtins), обёртки | `RuntimeHooks` (`preexec`, `postexec`), `BuiltinRegistry` | `dimash.hooks`, `dimash.builtin` |
+| `dimash-runtime` | Перехват до/после запуска процесса, смена каталога, пользовательские встроенные команды (builtins) и переопределение стандартных | `RuntimeHooks` + `NoopRuntimeHooks` (реализованы в `dimash-runtime::hooks`), `BuiltinRegistry` (в `dimash-runtime::builtin`) | `dimash.hooks`, `dimash.builtin` |
 | `dimash-data` | Собственные операторы пайплайна, пользовательские предикаты/компараторы, формат и тема таблиц (`to-table`) | `DataOperator`, `TableFormatter` | `dimash.data`, `dimash.theme` |
 | `dimash-context` | Собственные детекторы контекстов (маркеры, env, SSH), профили, правила AST-guard и шаблоны подтверждения | `ContextDetector`, `GuardRule` | `dimash.context`, `dimash.guard` |
 | `dimash-history` | Фильтр записи `should_record`, список маскируемых секретов в `env_diff`, лимиты хвостов, шаблон Markdown-отчёта | `HistoryFilter`, `SnapshotPolicy` | `dimash.history` |

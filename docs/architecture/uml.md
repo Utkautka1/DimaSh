@@ -1,6 +1,6 @@
 # UML проекта `dimash`
 
-Обновлено: 2026-12-21 — добавлена полная диаграмма реализованных крейтов `dimash-syntax` и `dimash-eval`, а также статус планируемых крейтов workspace.
+Обновлено: 2026-12-21 — добавлена полная диаграмма реализованных крейтов `dimash-syntax`, `dimash-eval` и `dimash-runtime`, а также статус планируемых крейтов workspace.
 
 ## Компоненты workspace
 
@@ -9,12 +9,12 @@ flowchart LR
     subgraph Implemented["Реализовано (v0.1–v0.2)"]
         syntax["dimash-syntax<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         eval["dimash-eval<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
+        runtime["dimash-runtime<br/>isolated extern C sys/<br/>0 внешних crate'ов"]
     end
 
     subgraph Planned["Запланировано (Roadmap v0.1–v0.5)"]
         context["dimash-context (запланирован)"]
         data["dimash-data (запланирован)"]
-        runtime["dimash-runtime (запланирован)"]
         history["dimash-history (запланирован)"]
         line["dimash-line (запланирован)"]
         lua["dimash-lua (запланирован)"]
@@ -473,4 +473,99 @@ classDiagram
     Evaluator --> EvalHooks
     Evaluator ..> EvalError
     Evaluator ..> EvalValue
+```
+
+## Классы и модули `dimash-runtime`
+
+```mermaid
+classDiagram
+    class OwnedFd {
+        -i32 0
+        +from_raw(fd)$ Result~OwnedFd~
+        +pipe_cloexec()$ Result~OwnedFd_OwnedFd~
+        +open_cloexec(path, flags, mode)$ Result~OwnedFd~
+        +try_clone() Result~OwnedFd~
+        +read_eintr(buf) Result~usize~
+        +write_all_epipe(data) Result~bool~
+    }
+    class FdRestoreGuard {
+        -Vec saved
+        +apply_redirects(redirects)$ Result~FdRestoreGuard~
+        +save_and_dup(target, replacement)$ Result~FdRestoreGuard~
+        +restore()
+    }
+    class PathCache {
+        +resolve(name, path_var) Result~PathBuf~
+        +clear()
+        +contains(name) bool
+    }
+    class SignalController {
+        +install_shell_handlers() Result
+        +restore_child_defaults()$
+        +query_winsize(fd)$ Result~Winsize~
+        +send_signal(pid, sig)$ Result
+        +send_group_signal(pgid, sig)$ Result
+    }
+    class SignalFlags {
+        +take_sigint()$ bool
+        +take_sigchld()$ bool
+        +take_sigwinch()$ bool
+        +clear_all()$
+    }
+    class JobState {
+        <<enum>>
+        Running
+        Stopped
+        Done(i32)
+    }
+    class Job {
+        +JobId id
+        +i32 pgid
+        +JobState state
+        +String command
+        +Vec~i32~ pids
+        +bool background
+        +format_line() String
+    }
+    class JobTable {
+        +add(pgid, pids, cmd, bg, state) JobId
+        +reap_background() Vec~Job~
+        +resume_fg(id) Result~i32~
+        +resume_bg(id) Result~i32~
+        +prune_done() Vec~Job~
+    }
+    class TtyGuard {
+        +acquire(tty_fd, shell_pgid, target_pgid)$ Result~TtyGuard~
+        +save_termios() Result
+        +restore()
+    }
+    class RuntimeHooks {
+        <<trait>>
+        +preexec(ctx) Result
+        +postexec(ctx)
+        +on_cd(old_cwd, new_cwd)
+        +has_custom_builtin(name) bool
+        +call_custom_builtin(name, args) Option~Result~
+    }
+    class NoopRuntimeHooks
+    class BuiltinRegistry {
+        +new()$ BuiltinRegistry
+        +is_builtin(name) bool
+        +execute(name, args, ctx) Option~Result~
+    }
+    class MetaPorts {
+        <<trait>>
+        +run_history(args, out) Result~i32~
+        +run_guard(args, out) Result~i32~
+        +run_report(args, out) Result~i32~
+        +run_context(args, out) Result~i32~
+    }
+    Job *-- JobState
+    JobTable o-- Job
+    RuntimeHooks <|.. NoopRuntimeHooks
+    BuiltinRegistry --> RuntimeHooks
+    BuiltinRegistry --> MetaPorts
+    BuiltinRegistry --> JobTable
+    BuiltinRegistry --> PathCache
+    FdRestoreGuard o-- OwnedFd
 ```

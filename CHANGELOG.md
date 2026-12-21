@@ -34,3 +34,16 @@
   - `legacy/`: явный мост `run_legacy_sh` к `/bin/sh -c` с пробросом только экспортированных переменных.
   - Документация `docs/eval/dimash-eval.md`, обновление `docs/architecture/{overview,uml}.md`, `docs/lua/api.md`, `docs/README.md`.
   - Тесты: 41 unit-тест и 11 интеграционных тестов (`eval_integration`).
+- **Блок 3 — `dimash-runtime` (0 внешних crate'ов, изолированный `extern "C"` слой `sys/`, 0 паник в prod):**
+  - `sys/`: минимальные прямые `extern "C"` привязки к системному `libc` (Linux x86_64), константы POSIX, `SigSet`/`SigAction`/`Termios`/`Winsize`, макросы `wif*`, `last_errno()`.
+  - `error/`: `RuntimeError`, `RuntimeErrorKind`, стабильные POSIX-коды (`127`, `126`, `130`, `1`).
+  - `path_cache/`: `PathCache` с проверкой `+x` и типа файла, пропуском прямых путей с `/`, инвалидацией по `PATH`, `mtime` каталога и `clear()`.
+  - `fd/`: RAII `OwnedFd`, `pipe_cloexec()` (`pipe2` + `O_CLOEXEC`), `open_cloexec()`, `read_eintr()`, `write_all_epipe()`, `Redirect`, `FdRestoreGuard`, `count_open_fds()` (`/proc/self/fd`).
+  - `process/`: `ProcessSpec`, `ExitStatus`, `ProcessOutput`, `PreparedExec` + `preopen_redirects` (0 аллокаций и паник между `fork` и `execve`), `wait_for_pid()` с retry на `EINTR`, неблокирующий `drain_pipe_pair()`.
+  - `pipeline/`: `PipelineSpec`, `PipelineStage`, `PipelineResult`, `run_pipeline()` в общей группе `pgid`, закрытие лишних концов pipe в родителе, `pipefail`-агрегация и устойчивость к `EPIPE`.
+  - `job/`: `Job`, `JobState`, `JobTable` (`reap_background`, `resume_fg`, `resume_bg`, `prune_done`, `parse_job_spec`), RAII `TtyGuard` (`tcsetpgrp` + `termios`).
+  - `signal/`: `SignalFlags` (`AtomicBool`), `SignalController` (`SIG_IGN` для `SIGTTOU`/`SIGTTIN`/`SIGTSTP`/`SIGQUIT`/`SIGPIPE`, async-signal-safe обработчики `SIGINT`/`SIGCHLD`/`SIGWINCH`, `restore_child_defaults()`, `query_winsize()`).
+  - `hooks/`: `RuntimeHooks` (`preexec`, `postexec`, `on_cd`, `has_custom_builtin`, `call_custom_builtin`), `NoopRuntimeHooks`, `ExecContext`, `PostExecContext`.
+  - `builtin/`: `BuiltinRegistry`, `BuiltinEnv`/`InMemoryEnv`, `MetaPorts`/`NoopMetaPorts`, `nav.rs` (`cd`, `pwd`), `env.rs` (`export`, `unset`, `alias`, `unalias`), `jobs.rs` (`jobs`, `fg`, `bg`), `status.rs` (`exit`, `true`, `false`), `meta.rs` (`history`, `guard`, `report`, `context`).
+  - Документация `docs/runtime/dimash-runtime.md`, обновление `docs/architecture/{overview,uml}.md`, `docs/lua/api.md`, `docs/README.md`.
+  - Тесты: 41 unit-тест и 9 интеграционных тестов (`runtime_integration`), включая реальные 3-стадийные пайплайны, `EPIPE` (`yes | head -n 1`), редиректы и регрессионный тест отсутствия утечек `fd`.

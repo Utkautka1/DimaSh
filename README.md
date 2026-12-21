@@ -9,6 +9,7 @@ Fast, safe, and predictable command shell written from scratch in Rust for Linux
 - **Block 0 (Workspace & CI):** ready (`Cargo.toml`, strict workspace lints, GitHub Actions CI, documentation skeleton).
 - **Block 1 (`dimash-syntax`):** completed with `#![forbid(unsafe_code)]`, zero panics, lexer, AST, recursive-descent parser, diagnostics (`E0101`–`E0109`) with `line:col` spans and Lua-overridable `HintProvider` (30 unit tests + 8 integration tests passing).
 - **Block 2 (`dimash-eval`):** completed with `#![forbid(unsafe_code)]`, zero external deps, strict error model (`E0201`–`E0214`), lexical `ScopeStack`, explicit expansion (no word splitting, pure-Rust glob), `AliasTable`, `FunctionTable` + `CallDepthGuard`, mockable `CommandExecutor`, `EvalHooks`, and explicit `/bin/sh` bridge (41 unit tests + 11 integration tests passing).
+- **Block 3 (`dimash-runtime`):** completed with zero external crate deps, isolated `extern "C"` POSIX layer (`sys/`), `PathCache`, RAII `OwnedFd`/`FdRestoreGuard` (`O_CLOEXEC`), zero-alloc post-`fork` `process/`, shared-`pgid` `pipeline/` with `pipefail` and `EPIPE` safety, `job/` (`JobTable`, `TtyGuard`), async-signal-safe `signal/`, `RuntimeHooks`, and 16 `builtin/` commands (41 unit tests + 9 integration tests passing).
 
 ## Key Design Principles
 
@@ -26,7 +27,8 @@ dimash/
 ├── docs/                      # Detailed guides for humans and AI agents
 └── crates/
     ├── dimash-syntax/         # Lexer, AST, parser, diagnostics (#![forbid(unsafe_code)])
-    └── dimash-eval/           # Evaluator, scopes, strict errors, hooks (#![forbid(unsafe_code)])
+    ├── dimash-eval/           # Evaluator, scopes, strict errors, hooks (#![forbid(unsafe_code)])
+    └── dimash-runtime/        # Processes, pipelines, RAII fds, jobs, signals, builtins (0 external deps)
 ```
 
 ## Verification Commands
