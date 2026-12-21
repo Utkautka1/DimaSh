@@ -122,6 +122,12 @@ fn non_executable_program_uses_posix_permission_status() {
 }
 
 #[test]
+fn child_signal_exit_uses_posix_128_plus_signal_mapping() {
+    let output = run(&["--no-config", "-c", "/bin/sh -c 'kill -INT $$'"]);
+    assert_eq!(output.status.code(), Some(130));
+}
+
+#[test]
 fn malformed_utf8_script_returns_io_failure_without_panicking() {
     let home = test_home();
     let script = home.join("invalid-utf8.dsh");
