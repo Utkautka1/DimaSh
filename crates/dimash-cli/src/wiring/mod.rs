@@ -813,8 +813,38 @@ fn resolve_interactive_command(
     if name == "ls" {
         return resolve_interactive_ls(args);
     }
+    if name == "nano" {
+        return resolve_interactive_nano(args);
+    }
     let args = with_color_flag(name, args);
     (name.to_owned(), args)
+}
+
+fn resolve_interactive_nano(args: &[String]) -> (String, Vec<String>) {
+    let has_rcfile = args
+        .iter()
+        .any(|arg| arg == "--rcfile" || arg.starts_with("--rcfile=") || arg == "-f");
+    if has_rcfile || std::env::var_os("DIMASTER_COLOR_NANO").is_none() {
+        return ("nano".to_owned(), args.to_vec());
+    }
+    let Some(nanorc) = dimaster_nanorc_path() else {
+        return ("nano".to_owned(), args.to_vec());
+    };
+    let mut out = vec!["--rcfile".to_owned(), nanorc.display().to_string()];
+    out.extend_from_slice(args);
+    ("nano".to_owned(), out)
+}
+
+fn dimaster_nanorc_path() -> Option<std::path::PathBuf> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from)?;
+    if home.join(".nanorc").exists() || home.join(".config/nano/nanorc").exists() {
+        return None;
+    }
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/share"));
+    let path = data.join("dimaster/shell/nanorc");
+    path.is_file().then_some(path)
 }
 
 fn resolve_interactive_ls(args: &[String]) -> (String, Vec<String>) {

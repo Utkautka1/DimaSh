@@ -1,10 +1,14 @@
 //! POSIX-редактор интерактивного ввода на основе `dimash-line`.
 
+mod features;
+mod osc;
+
 use std::collections::HashMap;
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 
 use dimash_context::{ConfirmPrompter, GuardFinding};
+use dimash_history::HistoryEntry;
 use dimash_line::{
     BRACKETED_PASTE_DISABLE, BRACKETED_PASTE_ENABLE, CompletionEngine, CompletionRequest,
     EditorAction, Highlighter, Key, KeyDecoder, KeyEvent, Keymap, KeymapMode, LineBuffer,
@@ -13,6 +17,10 @@ use dimash_line::{
 use dimash_runtime::BuiltinRegistry;
 use dimash_syntax::{ParseStatus, parse_source};
 
+use self::features::{
+    AbbrTable, SearchOverlay, maybe_run_dimaster_startup_fetch, next_suggestion_word,
+    resolve_z_target, underline_existing_paths,
+};
 use crate::runner::ShellSession;
 
 /// Запускает REPL; при перенаправленном stdin исполняет его как поток скрипта.
@@ -40,6 +48,7 @@ fn run_stdin(no_config: bool) -> u8 {
 }
 
 fn repl_loop(no_config: bool) -> u8 {
+    maybe_run_dimaster_startup_fetch();
     let mut session = ShellSession::new(no_config);
     session.set_record_history(true);
     session.set_interactive_colors(true);
@@ -97,7 +106,10 @@ fn submit_line(
     if line.trim().is_empty() {
         return None;
     }
-    *last_status = execute_in_cooked_mode(raw, session, line);
+    let command = rewrite_z_command(line, &session.history_entries());
+    osc::emit(&osc::preexec_seq(&command));
+    *last_status = execute_in_cooked_mode(raw, session, &command);
+    osc::emit(&osc::postexec_seq(*last_status));
     if session.take_exit_request() {
         return Some(*last_status);
     }
@@ -107,6 +119,23 @@ fn submit_line(
     }
     write_raw_bytes(BRACKETED_PASTE_ENABLE.as_bytes());
     None
+}
+
+/// Поддержка встроенного `z [query]` (zoxide-подобный прыжок поверх `history.jsonl`).
+fn rewrite_z_command(line: &str, history: &[HistoryEntry]) -> String {
+    let trimmed = line.trim();
+    let arg = if trimmed == "z" {
+        ""
+    } else if let Some(rest) = trimmed.strip_prefix("z ") {
+        rest
+    } else {
+        return line.to_owned();
+    };
+    let Some(target) = resolve_z_target(arg, history) else {
+        return line.to_owned();
+    };
+    let escaped = target.display().to_string().replace('\'', "'\\''");
+    format!("cd '{escaped}'")
 }
 
 /// Временно возвращает терминал в cooked mode на время команды,
@@ -134,6 +163,7 @@ fn read_line(
     session: &ShellSession,
 ) -> Option<Option<String>> {
     let mut state = LineReadState::new(session);
+    osc::emit(osc::prompt_start_seq());
     loop {
         redraw(&mut state, status, session);
         if let Some(line) = read_and_dispatch(backend, decoder, keymap, &mut state, session)? {
@@ -144,24 +174,31 @@ fn read_line(
 
 struct LineReadState {
     buffer: LineBuffer,
+    entries: Vec<HistoryEntry>,
     history: Vec<String>,
     history_index: usize,
     continuation: bool,
     lookup: CommandLookup,
     highlighter: Highlighter,
+    abbrs: AbbrTable,
+    search: Option<SearchOverlay>,
 }
 
 impl LineReadState {
     fn new(session: &ShellSession) -> Self {
-        let history = history_for_session(session);
+        let entries = session.history_entries();
+        let history: Vec<String> = entries.iter().map(|entry| entry.cmd.clone()).collect();
         let history_index = history.len();
         Self {
             buffer: LineBuffer::new(),
+            entries,
             history,
             history_index,
             continuation: false,
             lookup: CommandLookup::new(),
             highlighter: Highlighter::default(),
+            abbrs: AbbrTable::default(),
+            search: None,
         }
     }
 }
@@ -211,14 +248,6 @@ fn is_executable_file(path: &std::path::Path) -> bool {
         .is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
 }
 
-fn history_for_session(session: &ShellSession) -> Vec<String> {
-    session
-        .history_entries()
-        .into_iter()
-        .map(|entry| entry.cmd)
-        .collect()
-}
-
 fn read_and_dispatch(
     backend: &mut UnixTerminalBackend,
     decoder: &mut KeyDecoder,
@@ -259,16 +288,68 @@ fn handle_event(
     state: &mut LineReadState,
     session: &ShellSession,
 ) -> Option<Option<String>> {
+    if state.search.is_some() {
+        handle_search_event(event, state);
+        return None;
+    }
     let action = resolve_action(&event, keymap, session);
+    if action == EditorAction::SearchReverse {
+        state.search = Some(SearchOverlay::open());
+        return None;
+    }
+    if matches!(event.key, Key::Char(' ')) && state.abbrs.expand_in_place(&mut state.buffer) {
+        state.buffer.insert_char(' ');
+        return None;
+    }
     if intercept_editor_action(&action, state, session) {
         return None;
     }
-    if matches!(event.key, Key::Enter) && is_incomplete(&state.buffer) {
-        state.buffer.insert_char('\n');
-        state.continuation = true;
-        return None;
+    if matches!(event.key, Key::Enter) {
+        state.abbrs.expand_in_place(&mut state.buffer);
+        if is_incomplete(&state.buffer) {
+            state.buffer.insert_char('\n');
+            state.continuation = true;
+            return None;
+        }
     }
     finish_action(action, &mut state.buffer)
+}
+
+fn handle_search_event(event: KeyEvent, state: &mut LineReadState) {
+    let Some(mut overlay) = state.search.take() else {
+        return;
+    };
+    match event.key {
+        Key::Enter => {
+            if let Some(entry) = overlay.current_match(&state.entries) {
+                state.buffer.set_text(entry.cmd.clone());
+            }
+        }
+        Key::Esc | Key::Ctrl('c') | Key::Ctrl('g') => {}
+        Key::Ctrl('r') | Key::Up => {
+            overlay.match_index = overlay.match_index.saturating_add(1);
+            state.search = Some(overlay);
+        }
+        Key::Down => {
+            overlay.match_index = overlay.match_index.saturating_sub(1);
+            state.search = Some(overlay);
+        }
+        Key::Backspace => {
+            let mut q = overlay.search.query().to_owned();
+            q.pop();
+            overlay.search.set_query(q);
+            overlay.match_index = 0;
+            state.search = Some(overlay);
+        }
+        Key::Char(ch) => {
+            let mut q = overlay.search.query().to_owned();
+            q.push(ch);
+            overlay.search.set_query(q);
+            overlay.match_index = 0;
+            state.search = Some(overlay);
+        }
+        _ => state.search = Some(overlay),
+    }
 }
 
 fn intercept_editor_action(
@@ -291,23 +372,29 @@ fn intercept_editor_action(
     )
 }
 
-/// Принимает fish-style подсказку из истории по `Right` / `End` / `Ctrl-E` в конце строки.
+/// Принимает fish-style подсказку: целиком по `Right`/`End`/`Ctrl-E` или по слову по `Alt-→`/`Alt-F`.
 fn accept_autosuggestion(
     action: &EditorAction,
     buffer: &mut LineBuffer,
     history: &[String],
 ) -> bool {
-    if !matches!(action, EditorAction::MoveRight | EditorAction::MoveEnd) {
-        return false;
-    }
     if buffer.cursor() != buffer.as_str().len() {
         return false;
     }
     let Some(suggestion) = autosuggest_suffix(buffer.as_str(), history) else {
         return false;
     };
-    buffer.insert_str(suggestion);
-    true
+    match action {
+        EditorAction::MoveRight | EditorAction::MoveEnd => {
+            buffer.insert_str(suggestion);
+            true
+        }
+        EditorAction::MoveWordRight => {
+            buffer.insert_str(next_suggestion_word(suggestion));
+            true
+        }
+        _ => false,
+    }
 }
 
 fn autosuggest_suffix<'a>(prefix: &str, history: &'a [String]) -> Option<&'a str> {
@@ -456,6 +543,10 @@ fn apply_kill_action(action: EditorAction, buffer: &mut LineBuffer) {
 }
 
 fn redraw(state: &mut LineReadState, status: u8, session: &ShellSession) {
+    if let Some(overlay) = &state.search {
+        write_raw_bytes(overlay.render_line(&state.entries).as_bytes());
+        return;
+    }
     let context = session.prompt_context(i32::from(status), state.continuation);
     let prompt = render_prompt(&context, session);
     let text = state.buffer.as_str();
@@ -466,6 +557,7 @@ fn redraw(state: &mut LineReadState, status: u8, session: &ShellSession) {
                 state.lookup.is_known(cmd)
             });
     let highlighted = state.highlighter.render_ansi(text, &spans);
+    let highlighted = underline_existing_paths(text, &highlighted, &context.cwd);
     let ghost = if state.buffer.cursor() == text.len() {
         autosuggest_suffix(text, &state.history).unwrap_or("")
     } else {
