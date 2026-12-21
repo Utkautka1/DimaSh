@@ -37,6 +37,7 @@ pub struct ProcessExecutor<H, M> {
     state_update: CommandStateUpdate,
     exit_status: Option<i32>,
     session_exit_status: Option<i32>,
+    interactive_colors: bool,
     last_exit_code: i32,
     last_stdout: Vec<u8>,
     last_stderr: Vec<u8>,
@@ -433,11 +434,17 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
             state_update: CommandStateUpdate::default(),
             exit_status: None,
             session_exit_status: None,
+            interactive_colors: false,
             last_exit_code: 0,
             last_stdout: Vec::new(),
             last_stderr: Vec::new(),
             data_hooks: None,
         }
+    }
+
+    /// Включает автоматический `--color=auto` для `ls`, `grep` и `diff` в REPL.
+    pub fn set_interactive_colors(&mut self, enabled: bool) {
+        self.interactive_colors = enabled;
     }
 
     /// Подключает Lua data operators, используя общий registry остальных hooks.
@@ -704,7 +711,7 @@ impl<H: RuntimeHooks, M: MetaPorts> CommandExecutor for ProcessExecutor<H, M> {
         if let Some(output) = self.execute_builtin(request)? {
             return Ok(output);
         }
-        let process = process_spec(request)?;
+        let process = process_spec(request, self.interactive_colors)?;
         if request.background {
             let launch = spawn_background(&process, &mut self.path_cache, &mut self.hooks)
                 .map_err(runtime_error)?;
@@ -774,14 +781,43 @@ impl<H: RuntimeHooks, M: MetaPorts> CommandExecutor for ProcessExecutor<H, M> {
     }
 }
 
-fn process_spec(request: &CommandRequest) -> Result<ProcessSpec, EvalError> {
-    let mut spec = ProcessSpec::new(&request.name, request.args.clone());
+fn process_spec(
+    request: &CommandRequest,
+    interactive_colors: bool,
+) -> Result<ProcessSpec, EvalError> {
+    let args = with_interactive_color_flag(
+        &request.name,
+        &request.args,
+        request.capture_stdout,
+        interactive_colors,
+    );
+    let mut spec = ProcessSpec::new(&request.name, args);
     spec.env = request.env.clone();
     spec.pgid = Some(0);
     spec.redirects = convert_redirects(&request.redirects)?;
     spec.capture_stdout = request.capture_stdout && !request.background;
     spec.capture_stderr = request.capture_stdout && !request.background;
     Ok(spec)
+}
+
+/// Добавляет `--color=auto` для интерактивных `ls`/`grep`/`diff`, не ломая пайпы и явные флаги.
+fn with_interactive_color_flag(
+    name: &str,
+    args: &[String],
+    capture_stdout: bool,
+    enabled: bool,
+) -> Vec<String> {
+    let supports_color = matches!(name, "ls" | "grep" | "diff");
+    let already_set = args
+        .iter()
+        .any(|arg| arg == "--color" || arg.starts_with("--color="));
+    if !enabled || capture_stdout || !supports_color || already_set {
+        return args.to_vec();
+    }
+    let mut out = Vec::with_capacity(args.len() + 1);
+    out.push("--color=auto".to_owned());
+    out.extend_from_slice(args);
+    out
 }
 
 fn pipeline_stage(request: &CommandRequest) -> Result<PipelineStage, EvalError> {

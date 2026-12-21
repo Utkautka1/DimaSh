@@ -66,6 +66,11 @@ impl ShellSession {
         self.record_history = enabled;
     }
 
+    /// Включает автоматическую подсветку файлов/совпадений (`--color=auto`) в REPL.
+    pub fn set_interactive_colors(&mut self, enabled: bool) {
+        self.evaluator.executor.set_interactive_colors(enabled);
+    }
+
     /// Разбирает, проверяет guard и исполняет одну программу в текущей сессии.
     pub fn execute(
         &mut self,

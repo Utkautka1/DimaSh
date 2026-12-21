@@ -42,6 +42,7 @@ fn run_stdin(no_config: bool) -> u8 {
 fn repl_loop(no_config: bool) -> u8 {
     let mut session = ShellSession::new(no_config);
     session.set_record_history(true);
+    session.set_interactive_colors(true);
     let mut backend = UnixTerminalBackend::stdio();
     let mut raw = match RawModeGuard::enter(&mut backend) {
         Ok(guard) => guard,
