@@ -9,6 +9,7 @@ members = [
     "crates/dimash-history",
     "crates/dimash-line",
     "crates/dimash-lua",
+    "crates/dimash-cli",
 ]
 
 [workspace.package]

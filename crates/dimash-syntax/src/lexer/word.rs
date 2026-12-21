@@ -68,7 +68,7 @@ pub(crate) fn scan_dollar(cursor: &mut Cursor<'_>, start: usize) -> Result<Token
             ))
         }
         Some('{') => scan_braced_var(cursor, start),
-        Some(ch) if is_ident_start(ch) => {
+        Some(ch) if is_ident_start(ch) || ch.is_ascii_digit() => {
             cursor.bump();
             let name = cursor.eat_while(is_ident_continue).to_owned();
             Ok(Token::new(

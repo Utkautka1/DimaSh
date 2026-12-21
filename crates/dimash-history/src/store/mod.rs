@@ -98,7 +98,7 @@ impl HistoryStore {
     ///
     /// Возвращает `Ok(true)`, если запись была добавлена, и `Ok(false)`,
     /// если фильтр отклонил её.
-    pub fn append<F: HistoryFilter>(
+    pub fn append<F: HistoryFilter + ?Sized>(
         &self,
         entry: &HistoryEntry,
         filter: &F,

@@ -43,7 +43,10 @@ impl LuaLoader {
 
     /// Находит стандартный `~/.config/dimash/init.lua`, если HOME определён.
     pub fn default_init_path() -> Option<PathBuf> {
-        std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config/dimash/init.lua"))
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+            .map(|config| config.join("dimash/init.lua"))
     }
 
     /// Загружает init.lua один раз; отсутствующий файл — штатное состояние.

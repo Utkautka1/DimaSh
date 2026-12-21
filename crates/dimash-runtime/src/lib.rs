@@ -26,7 +26,10 @@ pub mod process;
 pub mod signal;
 pub mod sys;
 
-pub use builtin::{BuiltinContext, BuiltinEnv, BuiltinOutcome, BuiltinRegistry, MetaPorts};
+pub use builtin::{
+    BuiltinContext, BuiltinEnv, BuiltinOutcome, BuiltinRegistry, InMemoryEnv, MetaPorts,
+    NoopMetaPorts,
+};
 pub use error::{RuntimeError, RuntimeErrorKind};
 pub use fd::{FdRestoreGuard, OwnedFd, Redirect, RedirectKind, RedirectTarget, count_open_fds};
 pub use hooks::{ExecContext, NoopRuntimeHooks, PostExecContext, RuntimeHooks};

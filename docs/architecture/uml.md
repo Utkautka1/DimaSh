@@ -1,6 +1,6 @@
 # UML проекта `dimash`
 
-Обновлено: 2026-12-21 — `dimash-lua` включает VM, адаптеры subsystem traits, файловый `require` и сборщик циклов; `dimash-cli` остаётся запланированным.
+Обновлено: 2026-12-21 — `dimash-cli` добавлен как точка композиции всех восьми библиотечных крейтов; Lua VM и subsystem adapters подключаются лениво.
 
 ## Компоненты workspace
 
@@ -17,8 +17,8 @@ flowchart LR
         lua["dimash-lua<br/>native bytecode VM<br/>trait adapters + require + cycle GC"]
     end
 
-    subgraph Planned["Запланировано"]
-        cli["dimash-cli (запланирован)"]
+    subgraph Application["Точка сборки"]
+        cli["dimash-cli<br/>args / runner / wiring / editor"]
     end
 
     syntax --> eval
@@ -35,14 +35,35 @@ flowchart LR
     runtime -.-> lua
     history --> lua
     line --> lua
-    lua -.-> cli
-    runtime -.-> cli
+    lua --> cli
+    runtime --> cli
     eval --> cli
     context --> cli
     data --> cli
     history --> cli
     line --> cli
 ```
+
+## CLI и исполнение пользовательской команды
+
+```mermaid
+flowchart LR
+    Args["args::parse_args"] --> Runner["runner::run"]
+    Runner --> Check["--check: syntax + diagnostics"]
+    Runner --> Session["ShellSession"]
+    Session --> Syntax["dimash-syntax"]
+    Session --> Guard["dimash-context: GuardEngine"]
+    Session --> Eval["dimash-eval: Evaluator"]
+    Eval --> Wiring["wiring::ProcessExecutor"]
+    Wiring --> Runtime["dimash-runtime: process / pipeline / builtins"]
+    Wiring --> Data["dimash-data: JSON + operators"]
+    Wiring --> History["dimash-history: command / incident stores"]
+    Lua["dimash-lua hooks"] -.-> Session
+    Editor["dimash-line editor"] --> Session
+    Editor -.-> Lua
+```
+
+The `--check` path ends after parsing and diagnostics. Interactive Lua hooks are selected when a configured hook registry exists; non-configured sessions use no-op adapters.
 
 ## Поток данных внутри `dimash-syntax`
 

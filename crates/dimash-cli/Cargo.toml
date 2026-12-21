@@ -1,0 +1,23 @@
+[package]
+name = "dimash-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "dimash"
+path = "src/main.rs"
+
+[dependencies]
+dimash-syntax = { path = "../dimash-syntax" }
+dimash-eval = { path = "../dimash-eval" }
+dimash-runtime = { path = "../dimash-runtime" }
+dimash-data = { path = "../dimash-data" }
+dimash-context = { path = "../dimash-context" }
+dimash-history = { path = "../dimash-history" }
+dimash-line = { path = "../dimash-line" }
+dimash-lua = { path = "../dimash-lua" }
+
+[lints]
+workspace = true

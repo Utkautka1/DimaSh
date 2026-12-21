@@ -169,6 +169,11 @@ impl<E: CommandExecutor, H: EvalHooks> Evaluator<E, H> {
     /// Запускает подготовленный запрос и применяет политику строгих ошибок.
     fn run_command_request(&mut self, req: &CommandRequest) -> Result<ControlFlow, EvalError> {
         let output = self.executor.execute(req)?;
+        self.apply_executor_updates();
+        if let Some(status) = self.executor.take_exit_request() {
+            self.last_exit_code = status;
+            return Ok(ControlFlow::Return(EvalValue::Int(i64::from(status))));
+        }
         self.last_exit_code = output.exit_code;
         if output.exit_code != 0 && self.is_strict_errors() {
             return Err(EvalError::command_failed(
@@ -181,6 +186,26 @@ impl<E: CommandExecutor, H: EvalHooks> Evaluator<E, H> {
             ));
         }
         Ok(ControlFlow::Normal(EvalValue::Bool(output.exit_code == 0)))
+    }
+
+    fn apply_executor_updates(&mut self) {
+        let update = self.executor.take_state_update();
+        for (name, value) in update.env {
+            match value {
+                Some(value) => self.scope.export(name, Some(EvalValue::Str(value))),
+                None => {
+                    self.scope.unset(&name);
+                }
+            }
+        }
+        for (name, value) in update.aliases {
+            match value {
+                Some(value) => self.aliases.set(name, value),
+                None => {
+                    self.aliases.unset(&name);
+                }
+            }
+        }
     }
 
     /// Выполняет конвейер ступеней команд через [`CommandExecutor::execute_pipeline`].

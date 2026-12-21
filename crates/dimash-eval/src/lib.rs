@@ -31,7 +31,8 @@ pub use alias::{AliasTable, MAX_ALIAS_DEPTH};
 pub use control::{ControlFlow, EvalConfig, Evaluator, evaluate_program};
 pub use error::{EvalError, EvalErrorCode, EvalErrorKind, StackFrame, format_eval_error};
 pub use executor::{
-    CommandExecutor, CommandOutput, CommandRequest, RedirectSpec, RedirectSpecKind,
+    CommandExecutor, CommandOutput, CommandRequest, CommandStateUpdate, RedirectSpec,
+    RedirectSpecKind, RedirectSpecTarget,
 };
 pub use expand::{MAX_SUBST_BYTES, expand_word, expand_word_to_args};
 pub use expr::eval_expr;

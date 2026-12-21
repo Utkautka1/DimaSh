@@ -14,6 +14,8 @@ Fast, safe, and predictable command shell written from scratch in Rust for Linux
 - **Block 5 (`dimash-context`):** completed with `#![forbid(unsafe_code)]`, zero external deps (depends only on `dimash-syntax`), error codes `E0501`–`E0508`, project/env/SSH context detection with symlink cycle protection, layered `ContextProfile`, native FIPS 180-4 SHA-256 + fail-safe `TrustStore` (`0600`, atomic writes), static AST `GuardEngine` (`off`/`warn`/`block`, normalized paths, `CmdSubst` recursion cap), and `ContextHooks` (5 unit + 10 integration tests passing).
 - **Block 6 (`dimash-history`):** completed with `#![forbid(unsafe_code)]`, zero external deps (reuses `dimash-data` JSON/JSONL codec), error codes `E0601`–`E0607`, append-only `0600` JSONL store with corrupt-line/UTF-8 recovery and lazy rotation, Unicode-safe search/filters, `IncidentSnapshot` with `env_diff` secret masking and UTF-8-safe `TailRingBuffer`, JSON/Markdown export, and `HistoryHooks` (18 unit + 9 integration tests passing).
 - **Block 7 (`dimash-line`):** completed with zero external deps and minimal isolated `termios`/`winsize` FFI (`// SAFETY:`), error codes `E0701`–`E0706`, RAII `RawModeGuard`, `KeyDecoder` (escape sequences, UTF-8, bracketed paste, `EINTR` retry), `DiffRenderer`, UTF-8/multiline `LineBuffer`, `emacs`/`vi` keymap, real-time `Highlighter` (with `GuardEngine` risk highlighting), timeout-bounded `CompletionEngine`/`PromptEngine`, `search_ui` (Up/Down & `Ctrl-R`), and `LineHooks` (13 unit + 4 integration tests passing).
+- **Block 8 (`dimash-lua`):** completed with the native Rust Lua VM, `dimash.*` APIs, trait adapters, trusted project config loading, adjacent-file `require`, watchdog and cycle collection.
+- **Block 9 (`dimash-cli`):** command, script, syntax-check and REPL modes; all eight library crates are workspace dependencies, with POSIX exit mapping and E2E coverage. See [CLI guide](docs/cli.md).
 
 ## Key Design Principles
 
@@ -36,7 +38,9 @@ dimash/
     ├── dimash-data/           # Hybrid Bytes/Value pipelines, operators, JSON/JSONL/table codecs (#![forbid(unsafe_code)])
     ├── dimash-context/        # Context detection, SHA-256 trust allowlist, AST guard (#![forbid(unsafe_code)])
     ├── dimash-history/        # 0600 JSONL history, search, incident snapshots, secret masking (#![forbid(unsafe_code)])
-    └── dimash-line/           # Line editor, RAII termios, highlight, completion, prompt, Ctrl-R (0 external deps)
+    ├── dimash-line/           # Line editor, RAII termios, highlight, completion, prompt, Ctrl-R (0 external deps)
+    ├── dimash-lua/            # Native Lua VM and subsystem adapters (#![forbid(unsafe_code)])
+    └── dimash-cli/            # dimash binary: args, runner, editor, subsystem wiring
 ```
 
 ## Verification Commands

@@ -81,10 +81,29 @@ pub struct CommandOutput {
     pub stderr: Vec<u8>,
 }
 
+/// Изменения состояния shell, созданные builtin-командой.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CommandStateUpdate {
+    /// Экспортированные переменные; `None` удаляет имя из окружения.
+    pub env: Vec<(String, Option<String>)>,
+    /// Алиасы; `None` удаляет имя.
+    pub aliases: Vec<(String, Option<String>)>,
+}
+
 /// Интерфейс исполнителя команд, отделяющий вычислитель от ОС.
 pub trait CommandExecutor {
     /// Выполняет одиночную внешнюю команду и возвращает её код и захваченный вывод.
     fn execute(&mut self, request: &CommandRequest) -> Result<CommandOutput, EvalError>;
+
+    /// Передаёт изменения переменных/алиасов builtin-команды вычислителю.
+    fn take_state_update(&mut self) -> CommandStateUpdate {
+        CommandStateUpdate::default()
+    }
+
+    /// Передаёт вычислителю запрос завершить текущую shell-сессию.
+    fn take_exit_request(&mut self) -> Option<i32> {
+        None
+    }
 
     /// Выполняет последовательность ступеней конвейера и возвращает результат последней.
     ///

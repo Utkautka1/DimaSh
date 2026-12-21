@@ -84,6 +84,30 @@ impl LuaContextHooks {
             _ => None,
         }
     }
+
+    /// Создаёт отдельные пользовательские правила для AST-guard CLI.
+    pub fn rules_for_guard(&self) -> Vec<Box<dyn GuardRule>> {
+        self.rules
+            .iter()
+            .map(|rule| {
+                Box::new(LuaGuardRule::new(
+                    rule.id().to_owned(),
+                    self.registry.clone(),
+                )) as Box<dyn GuardRule>
+            })
+            .collect()
+    }
+
+    /// Возвращает первый дополнительный профиль, подходящий текущему каталогу.
+    pub fn detect_profile(
+        &self,
+        cwd: &Path,
+        env: &BTreeMap<String, String>,
+    ) -> Option<ContextProfile> {
+        self.detectors
+            .iter()
+            .find_map(|detector| detector.detect(cwd, env))
+    }
 }
 
 impl ContextHooks for LuaContextHooks {
@@ -166,8 +190,8 @@ impl GuardRule for LuaGuardRule {
 /// Предоставляет Lua промпт и список дополняемых кандидатов.
 pub struct LuaLineHooks {
     registry: HookRegistry,
-    prompt: LuaPrompt,
-    completion: LuaCompletion,
+    prompt: std::sync::Arc<LuaPrompt>,
+    completion: std::sync::Arc<LuaCompletion>,
     theme: LuaTheme,
     keymap: LuaKeymap,
 }
@@ -175,12 +199,27 @@ impl LuaLineHooks {
     /// Создаёт провайдеры строки; таймаут задаётся в общем `HookRegistry`.
     pub fn new(registry: HookRegistry) -> Self {
         Self {
-            prompt: LuaPrompt(registry.clone()),
-            completion: LuaCompletion(registry.clone()),
+            prompt: std::sync::Arc::new(LuaPrompt(registry.clone())),
+            completion: std::sync::Arc::new(LuaCompletion(registry.clone())),
             theme: LuaTheme(registry.clone()),
             keymap: LuaKeymap(registry.clone()),
             registry,
         }
+    }
+
+    /// Возвращает разделяемый Lua prompt provider для таймаутного движка редактора.
+    pub fn prompt_arc(&self) -> Option<std::sync::Arc<dyn PromptProvider>> {
+        ["prompt.left", "prompt.right", "prompt.multiline"]
+            .iter()
+            .any(|name| self.registry.contains(name))
+            .then(|| self.prompt.clone() as std::sync::Arc<dyn PromptProvider>)
+    }
+
+    /// Возвращает разделяемый Lua completion provider.
+    pub fn completion_arc(&self) -> Option<std::sync::Arc<dyn CompletionProvider>> {
+        self.registry
+            .contains("completion.provider")
+            .then(|| self.completion.clone() as std::sync::Arc<dyn CompletionProvider>)
     }
 }
 impl LineHooks for LuaLineHooks {
@@ -188,12 +227,12 @@ impl LineHooks for LuaLineHooks {
         ["prompt.left", "prompt.right", "prompt.multiline"]
             .iter()
             .any(|name| self.registry.contains(name))
-            .then_some(&self.prompt)
+            .then_some(self.prompt.as_ref())
     }
     fn completion_provider(&self) -> Option<&dyn CompletionProvider> {
         self.registry
             .contains("completion.provider")
-            .then_some(&self.completion)
+            .then_some(self.completion.as_ref())
     }
     fn highlight_theme(&self) -> Option<&dyn HighlightTheme> {
         self.registry

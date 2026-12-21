@@ -6,6 +6,7 @@
 ## [Unreleased]
 
 ### Added
+- **Блок 9 — `dimash-cli`:** добавлены режимы `-c`, скрипт с позиционными аргументами, `--check`, `--no-config`, `--help` и `--version`; REPL подключает evaluator, guard, историю, Lua prompt/keymap/completion и runtime. Добавлена команда `data` с JSON-кодеком, операторами `where`/`select`/`sort`/`take` и Lua custom operator. Реализованы POSIX-статусы и E2E-проверки кавычек, пайпов, редиректов, скриптов и битого UTF-8. Подробности — [`docs/cli.md`](docs/cli.md).
 - **Блок 0 — Фундамент workspace и CI:**
   - Корневой `Cargo.toml` (`resolver = "2"`, `edition = "2024"`, `rust-version = "1.85"`).
   - Строгие workspace-линты: `missing_docs = "warn"`, `clippy::unwrap_used = "deny"`, `clippy::expect_used = "deny"`, `clippy::panic = "deny"`, `clippy::dbg_macro = "deny"`, `clippy::unimplemented = "deny"`.

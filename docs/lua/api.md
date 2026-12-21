@@ -67,7 +67,9 @@ DefaultHintProvider      LuaHintProvider
 
 ## 4. Концептуальный API `dimash.*` в `dimash-lua`
 
-Референсная схема того, как будет выглядеть конфигурация пользователя в `~/.config/dimash/init.lua`:
+> **Исполнение CLI:** `dimash-cli` теперь выбирает no-op или Lua-адаптеры для evaluator/runtime, подключает метапорты истории, guard, отчётов и контекста, а REPL использует Lua prompt, keymap и completion hooks. Проверка синтаксиса остаётся без Lua VM. Текущие режимы запуска описаны в [`../cli.md`](../cli.md).
+
+Референсная схема пользовательского конфига в `~/.config/dimash/init.lua`:
 
 ```lua
 -- Пример целевого API dimash-lua (контракт для проектирования)

@@ -125,7 +125,7 @@ fn scan_dollar_in_double(
     match cursor.peek_next() {
         Some('(') => parts.push(scan_cmd_subst_raw(cursor, start)?),
         Some('{') => parts.push(scan_braced_var_part(cursor, start)?),
-        Some(ch) if is_ident_start(ch) => {
+        Some(ch) if is_ident_start(ch) || ch.is_ascii_digit() => {
             cursor.bump();
             let name = cursor.eat_while(is_ident_continue).to_owned();
             let span = Span::new(start, cursor.pos());

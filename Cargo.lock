@@ -3,6 +3,20 @@
 version = 4
 
 [[package]]
+name = "dimash-cli"
+version = "0.1.0"
+dependencies = [
+ "dimash-context",
+ "dimash-data",
+ "dimash-eval",
+ "dimash-history",
+ "dimash-line",
+ "dimash-lua",
+ "dimash-runtime",
+ "dimash-syntax",
+]
+
+[[package]]
 name = "dimash-context"
 version = "0.1.0"
 dependencies = [

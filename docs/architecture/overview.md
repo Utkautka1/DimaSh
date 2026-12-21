@@ -2,7 +2,7 @@
 
 Документ описывает целевую архитектуру командного интерпретатора **`dimash`**, границы между крейтами, поток данных, политику безопасности (`unsafe` и лимиты), правила линтинга, CI и пошаговые рецепты расширения.
 
-> **Текущее состояние репозитория:** в корневом [`../../Cargo.toml`](../../Cargo.toml) подключены крейты `crates/dimash-syntax` (Блок 1), `crates/dimash-eval` (Блок 2), `crates/dimash-runtime` (Блок 3), `crates/dimash-data` (Блок 4), `crates/dimash-context` (Блок 5), `crates/dimash-history` (Блок 6) и `crates/dimash-line` (Блок 7). `dimash-lua` подключён как нативная Rust bytecode-VM; подробности реализации и текущие ограничения см. в [`../lua/dimash-lua.md`](../lua/dimash-lua.md). `dimash-cli` остаётся целевой архитектурой.
+> **Текущее состояние репозитория:** все девять workspace-крейтов подключены. `dimash-cli` собирает режимы REPL, `-c`, скрипта и `--check`, а `dimash-lua` остаётся нативной Rust bytecode-VM; детали запуска см. в [`../cli.md`](../cli.md), ограничения Lua — в [`../lua/dimash-lua.md`](../lua/dimash-lua.md).
 
 ---
 
@@ -98,8 +98,8 @@ graph TD
 | `dimash-context` | `v0.4` | Реализован | Детектор контекстов (директория/env/SSH), профили `dev`/`prod`, trust/allowlist с нативным SHA-256 (FIPS 180-4), статический AST-guard (`off`/`warn`/`block`) | `#![forbid(unsafe_code)]` | `dimash-syntax` | `ContextDetector`, `GuardRule`, `ContextHooks` |
 | `dimash-history` | `v0.3` | Реализован | JSONL-хранилище истории (`0600`), ротация, поиск, снапшоты «чёрного ящика», `env_diff` с маскированием секретов, экспорт JSON/Markdown | `#![forbid(unsafe_code)]` | `dimash-data` (нативный JSON/JSONL-кодек) | `HistoryFilter`, `SnapshotPolicy`, `HistoryHooks` |
 | `dimash-line` | `v0.3` | Реализован | Raw mode RAII (`termios`), буфер UTF-8, `emacs`/`vi` keymap, подсветка (в т.ч. guard-риска), комплишн и промпт с таймаутами, `Ctrl-R` поиск | Минимальный слой `termios`/`winsize` с `// SAFETY:` | `dimash-syntax`, `dimash-context`, `dimash-history` | `PromptProvider`, `CompletionProvider`, `HighlightTheme`, `KeymapHook`, `LineHooks` |
-| `dimash-lua` | `v0.1`→`v0.5` | Запланирован | Нативная Lua bytecode-VM на чистом Rust, мост типов `EvalValue`/`DataValue`/`AST` ↔ Lua, API `dimash.*`, ленивая загрузка `init.lua` и доверенных `.dimash.lua`, watchdog | `#![forbid(unsafe_code)]` (100% без внешних библиотек) | Все библиотечные крейты выше | Сам является слоем исполнения Lua |
-| `dimash-cli` | `v0.1`→`v0.5` | Запланирован | Тонкая точка входа `main.rs`, парсер флагов (`-c`, скрипт, `--check`, `--no-config`), композиция (`wiring`), стабильные exit codes | `#![forbid(unsafe_code)]` | Все крейты workspace | Передаёт флаги `--no-config` и связывает Lua с подсистемами |
+| `dimash-lua` | `v0.1`→`v0.5` | Реализован | Нативная Lua bytecode-VM, мост типов, API `dimash.*`, ленивая загрузка доверенных конфигов, watchdog | `#![forbid(unsafe_code)]` | Все библиотечные крейты выше | Trait-адаптеры для всех подсистем |
+| `dimash-cli` | `v0.1`→`v0.5` | Реализован | Точка входа, аргументы, REPL/команда/скрипт/check, композиция подсистем, POSIX-коды возврата | `#![forbid(unsafe_code)]` | Все 8 библиотечных крейтов | Собирает Lua и no-op адаптеры на границе приложения |
 
 ### Стандартная внутренняя структура крейта
 

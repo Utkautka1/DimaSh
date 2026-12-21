@@ -206,7 +206,7 @@ impl SnapshotStore {
     ///
     /// Возвращает `Ok(Some(path))`, если снимок записан, или `Ok(None)`,
     /// если политика отклонила сохранение.
-    pub fn save_if_allowed<P: SnapshotPolicy>(
+    pub fn save_if_allowed<P: SnapshotPolicy + ?Sized>(
         &self,
         snapshot: IncidentSnapshot,
         manual_report: bool,

@@ -14,6 +14,8 @@
 - **Блок 5 (`dimash-context`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних crate-зависимостей (только `dimash-syntax`), коды `E0501`–`E0508`, детект контекстов (проект/env/SSH) с защитой от циклов симлинков, слои `ContextProfile`, нативный SHA-256 (FIPS 180-4) + fail-safe `TrustStore` (`0600`, атомарная запись), статический AST-guard (`off`/`warn`/`block`, нормализация путей, лимит глубины `CmdSubst`) и `ContextHooks` (5 unit + 10 интеграционных тестов).
 - **Блок 6 (`dimash-history`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних crate-зависимостей (переиспользует JSON/JSONL-кодек `dimash-data`), коды `E0601`–`E0607`, append-only JSONL-хранилище (`0600`) с восстановлением битых строк/UTF-8 и ленивой ротацией, Unicode-безопасный поиск/фильтры, `IncidentSnapshot` с маскированием секретов в `env_diff` и UTF-8-безопасным `TailRingBuffer`, экспорт JSON/Markdown и `HistoryHooks` (18 unit + 9 интеграционных тестов).
 - **Блок 7 (`dimash-line`):** завершён — 0 внешних crate-зависимостей, минимальный изолированный слой `termios`/`winsize` с `// SAFETY:`, коды `E0701`–`E0706`, RAII `RawModeGuard`, `KeyDecoder` (escape-последовательности, UTF-8, bracketed paste, `EINTR` retry), `DiffRenderer`, UTF-8/многострочный `LineBuffer`, раскладки `emacs`/`vi`, подсветка в реальном времени (включая guard-риски), `CompletionEngine`/`PromptEngine` с жёсткими таймаутами, `search_ui` (Up/Down и `Ctrl-R`) и `LineHooks` (13 unit + 4 интеграционных теста).
+- **Блок 8 (`dimash-lua`):** завершён — нативная Rust Lua VM, API `dimash.*`, trait-адаптеры, доверенные проектные конфиги, файловый `require`, watchdog и сборка циклов.
+- **Блок 9 (`dimash-cli`):** режимы команды, скрипта, проверки синтаксиса и REPL; все восемь библиотечных крейтов подключены, есть POSIX-коды выхода и E2E-тесты. См. [руководство CLI](docs/cli.md).
 
 ## Ключевые принципы
 
@@ -36,7 +38,9 @@ dimash/
     ├── dimash-data/           # Гибридные пайплайны Bytes/Value, операторы, JSON/JSONL/таблицы (#![forbid(unsafe_code)])
     ├── dimash-context/        # Детект контекстов, SHA-256 allowlist, AST-guard (#![forbid(unsafe_code)])
     ├── dimash-history/        # JSONL-история 0600, поиск, снапшоты инцидентов, маскирование (#![forbid(unsafe_code)])
-    └── dimash-line/           # Line editor, RAII termios, подсветка, комплишн, промпт, Ctrl-R (0 внешних crate'ов)
+    ├── dimash-line/           # Line editor, RAII termios, подсветка, комплишн, промпт, Ctrl-R (0 внешних crate'ов)
+    ├── dimash-lua/            # Нативная Lua VM и адаптеры подсистем
+    └── dimash-cli/            # Бинарник dimash: аргументы, режимы, REPL и wiring
 ```
 
 ## Локальные проверки
