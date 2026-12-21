@@ -18,6 +18,25 @@ impl Parser {
         word_fragment_kind(&self.peek().kind)
     }
 
+    /// Собирает слово в позиции аргумента команды, допуская ключевые слова (например, `if=/dev/zero`).
+    pub(crate) fn parse_arg_word(&mut self) -> Option<WordExpr> {
+        if self.is_word_start() {
+            return self.parse_word();
+        }
+        let kw_text = keyword_as_arg_text(&self.peek().kind)?;
+        let first = self.advance();
+        let mut parts = vec![WordPart::Literal(kw_text.to_owned())];
+        let mut end = first.span.end;
+        while self.is_word_start() && self.peek().span.start == end {
+            let part_end = self.push_next_word_parts(&mut parts)?;
+            end = end.max(part_end);
+        }
+        Some(WordExpr {
+            parts,
+            span: Span::new(first.span.start, end),
+        })
+    }
+
     /// Собирает одно составное слово [`WordExpr`], склеивая примыкающие токены.
     pub(crate) fn parse_word(&mut self) -> Option<WordExpr> {
         if !self.is_word_start() {
@@ -76,25 +95,19 @@ impl Parser {
             return None;
         }
         let mut depth = 1usize;
+        let mut prev_end = open.end;
         let mut raw = String::new();
         while !self.is_at_end() {
             let tok = self.advance();
-            let end = tok.span.end;
-            match &tok.kind {
-                TokenKind::DollarLParen | TokenKind::LParen => {
-                    depth += 1;
-                    append_token_text(&mut raw, &tok.kind);
+            let span = tok.span;
+            if let Some(done) = update_subst_depth(&tok.kind, &mut depth) {
+                if done {
+                    self.leave_depth();
+                    return Some((raw.trim().to_owned(), Span::new(open.start, span.end)));
                 }
-                TokenKind::RParen => {
-                    depth -= 1;
-                    if depth == 0 {
-                        self.leave_depth();
-                        return Some((raw.trim().to_owned(), Span::new(open.start, end)));
-                    }
-                    raw.push(')');
-                }
-                _ => append_token_text(&mut raw, &tok.kind),
             }
+            append_token_text(&mut raw, &tok.kind, span.start > prev_end);
+            prev_end = span.end;
         }
         self.leave_depth();
         self.emit_incomplete(
@@ -156,6 +169,31 @@ const fn word_fragment_kind(kind: &TokenKind) -> bool {
     )
 }
 
+/// Возвращает строковую форму ключевого слова, когда оно стоит в позиции аргумента команды.
+const fn keyword_as_arg_text(kind: &TokenKind) -> Option<&'static str> {
+    let text = match kind {
+        TokenKind::If => "if",
+        TokenKind::Else => "else",
+        TokenKind::For => "for",
+        TokenKind::In => "in",
+        TokenKind::While => "while",
+        TokenKind::Match => "match",
+        TokenKind::Fn => "fn",
+        TokenKind::Let => "let",
+        TokenKind::Export => "export",
+        TokenKind::Try => "try",
+        TokenKind::Catch => "catch",
+        TokenKind::Return => "return",
+        TokenKind::Break => "break",
+        TokenKind::Continue => "continue",
+        TokenKind::And => "and",
+        TokenKind::Or => "or",
+        TokenKind::Not => "not",
+        _ => return None,
+    };
+    Some(text)
+}
+
 /// Восстанавливает строковое представление пунктуации внутри склеенного слова.
 fn token_as_word_text(kind: &TokenKind) -> String {
     match kind {
@@ -172,9 +210,29 @@ fn token_as_word_text(kind: &TokenKind) -> String {
     }
 }
 
+/// Обновляет счётчик вложенности скобок внутри `$(...)`.
+///
+/// Возвращает `Some(true)`, когда закрывается внешняя скобка подстановки.
+fn update_subst_depth(kind: &TokenKind, depth: &mut usize) -> Option<bool> {
+    match kind {
+        TokenKind::DollarLParen | TokenKind::LParen => {
+            *depth += 1;
+            Some(false)
+        }
+        TokenKind::RParen => {
+            *depth -= 1;
+            Some(*depth == 0)
+        }
+        _ => None,
+    }
+}
+
 /// Добавляет текстовую форму токена в буфер содержимого `$(...)`.
-fn append_token_text(buf: &mut String, kind: &TokenKind) {
-    if !buf.is_empty() && !buf.ends_with('(') && needs_leading_space(kind) {
+///
+/// Пробел вставляется только если в исходнике между токенами был зазор по байтам,
+/// чтобы не склеивать `rm -rf` в `rm- rf` и сохранять пути вида `/etc/passwd`.
+fn append_token_text(buf: &mut String, kind: &TokenKind, spaced: bool) {
+    if !buf.is_empty() && spaced {
         buf.push(' ');
     }
     match kind {
@@ -191,6 +249,7 @@ fn append_token_text(buf: &mut String, kind: &TokenKind) {
         }
         TokenKind::DollarLParen => buf.push_str("$("),
         TokenKind::LParen => buf.push('('),
+        TokenKind::RParen => buf.push(')'),
         TokenKind::Pipe => buf.push('|'),
         other => buf.push_str(&token_as_word_text(other)),
     }
@@ -214,9 +273,4 @@ fn append_dq_text(buf: &mut String, parts: &[DoubleQuotePart]) {
         }
     }
     buf.push('"');
-}
-
-/// Определяет, нужен ли пробел перед токеном при сборке исходника `$(...)`.
-const fn needs_leading_space(kind: &TokenKind) -> bool {
-    !matches!(kind, TokenKind::RParen | TokenKind::Minus | TokenKind::Eq)
 }

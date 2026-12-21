@@ -95,7 +95,7 @@ impl Parser {
                 self.report_lex_error(&msg, span);
                 continue;
             }
-            match self.parse_word() {
+            match self.parse_arg_word() {
                 Some(word) => args.push(word),
                 None => break,
             }
