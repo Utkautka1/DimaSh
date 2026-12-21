@@ -73,20 +73,24 @@ fn input_loop(raw: &mut RawModeGuard<'_, UnixTerminalBackend>, session: &mut She
     let mut decoder = KeyDecoder::new();
     let mut keymap = Keymap::new(KeymapMode::Emacs);
     let mut last_status = 0u8;
+    let mut last_duration_ms = 0u64;
     loop {
         match read_line(
             raw.backend_mut(),
             &mut decoder,
             &mut keymap,
             last_status,
+            last_duration_ms,
             session,
         ) {
             None => return finish_eof(),
             Some(None) => write_raw_bytes(b"^C\r\n"),
-            Some(Some(line)) => match submit_line(raw, session, &line, &mut last_status) {
-                Some(exit_code) => return exit_code,
-                None => continue,
-            },
+            Some(Some(line)) => {
+                match submit_line(raw, session, &line, &mut last_status, &mut last_duration_ms) {
+                    Some(exit_code) => return exit_code,
+                    None => continue,
+                }
+            }
         }
     }
 }
@@ -101,14 +105,19 @@ fn submit_line(
     session: &mut ShellSession,
     line: &str,
     last_status: &mut u8,
+    last_duration_ms: &mut u64,
 ) -> Option<u8> {
     write_raw_bytes(b"\r\n");
     if line.trim().is_empty() {
         return None;
     }
     let command = rewrite_z_command(line, &session.history_entries());
+    write_raw_bytes(BRACKETED_PASTE_DISABLE.as_bytes());
+    let _ = raw.restore();
     osc::emit(&osc::preexec_seq(&command));
-    *last_status = execute_in_cooked_mode(raw, session, &command);
+    let started = std::time::Instant::now();
+    *last_status = session.execute(&command, "<repl>", &mut TerminalPrompter(raw.backend_mut()));
+    *last_duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     osc::emit(&osc::postexec_seq(*last_status));
     if session.take_exit_request() {
         return Some(*last_status);
@@ -138,18 +147,6 @@ fn rewrite_z_command(line: &str, history: &[HistoryEntry]) -> String {
     format!("cd '{escaped}'")
 }
 
-/// Временно возвращает терминал в cooked mode на время команды,
-/// чтобы работали `OPOST` (`\n` -> `\r\n`) и сигналы `Ctrl-C`/`Ctrl-Z`.
-fn execute_in_cooked_mode(
-    raw: &mut RawModeGuard<'_, UnixTerminalBackend>,
-    session: &mut ShellSession,
-    line: &str,
-) -> u8 {
-    write_raw_bytes(BRACKETED_PASTE_DISABLE.as_bytes());
-    let _ = raw.restore();
-    session.execute(line, "<repl>", &mut TerminalPrompter(raw.backend_mut()))
-}
-
 fn write_raw_bytes(bytes: &[u8]) {
     let _ = io::stdout().write_all(bytes);
     let _ = io::stdout().flush();
@@ -160,9 +157,10 @@ fn read_line(
     decoder: &mut KeyDecoder,
     keymap: &mut Keymap,
     status: u8,
+    duration_ms: u64,
     session: &ShellSession,
 ) -> Option<Option<String>> {
-    let mut state = LineReadState::new(session, status);
+    let mut state = LineReadState::new(session, status, duration_ms);
     osc::emit(osc::prompt_start_seq());
     if !state.prompt_header.is_empty() {
         write_raw_bytes(state.prompt_header.as_bytes());
@@ -190,12 +188,12 @@ struct LineReadState {
 }
 
 impl LineReadState {
-    fn new(session: &ShellSession, status: u8) -> Self {
+    fn new(session: &ShellSession, status: u8, duration_ms: u64) -> Self {
         let entries = session.history_entries();
         let history: Vec<String> = entries.iter().map(|entry| entry.cmd.clone()).collect();
         let history_index = history.len();
         let context = session.prompt_context(i32::from(status), false);
-        let (prompt_header, prompt_tail) = resolve_prompt_parts(&context, session);
+        let (prompt_header, prompt_tail) = resolve_prompt_parts(&context, duration_ms, session);
         Self {
             buffer: LineBuffer::new(),
             entries,
@@ -583,9 +581,10 @@ fn redraw(state: &mut LineReadState, status: u8, session: &ShellSession) {
 /// Разделяет многострочный промпт на заголовок (пишется 1 раз) и активную строку ввода.
 fn resolve_prompt_parts(
     context: &dimash_line::PromptContext,
+    duration_ms: u64,
     session: &ShellSession,
 ) -> (String, String) {
-    let full = render_prompt(context, session);
+    let full = render_prompt(context, duration_ms, session);
     split_multiline_prompt(&full)
 }
 
@@ -599,26 +598,32 @@ fn split_multiline_prompt(full: &str) -> (String, String) {
     (header, tail.to_owned())
 }
 
-fn render_prompt(context: &dimash_line::PromptContext, session: &ShellSession) -> String {
+fn render_prompt(
+    context: &dimash_line::PromptContext,
+    duration_ms: u64,
+    session: &ShellSession,
+) -> String {
     if let Some(provider) = session.prompt_provider() {
         let rendered = PromptEngine::default().render(context, Some(provider));
         if !rendered.used_fallback && !rendered.text.is_empty() {
             return rendered.text;
         }
     }
-    if let Some(native) = run_dimaster_prompt(context.last_exit_code) {
+    if let Some(native) = run_dimaster_prompt(context.last_exit_code, duration_ms) {
         return native;
     }
     format_colored_default_prompt(context)
 }
 
 /// Вызывает нативный `dimaster prompt` (замена starship из DimaSter), если установлен.
-fn run_dimaster_prompt(exit_code: i32) -> Option<String> {
-    let output = std::process::Command::new("dimaster")
-        .args(["prompt", "--shell", "fish", "--status"])
-        .arg(exit_code.to_string())
-        .output()
-        .ok()?;
+fn run_dimaster_prompt(exit_code: i32, duration_ms: u64) -> Option<String> {
+    let mut cmd = std::process::Command::new("dimaster");
+    cmd.args(["prompt", "--shell", "fish", "--status"])
+        .arg(exit_code.to_string());
+    if duration_ms > 0 {
+        cmd.args(["--duration", &duration_ms.to_string()]);
+    }
+    let output = cmd.output().ok()?;
     if !output.status.success() {
         return None;
     }
