@@ -1,60 +1,158 @@
-# dimash
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="dimash — быстрый, безопасный и предсказуемый shell на Rust для Linux" width="100%" />
+</p>
 
-Быстрый, безопасный и предсказуемый командный интерпретатор (shell) на Rust для Linux с нулём внешних crate-зависимостей и полной кастомизацией через Lua.
+<p align="center">
+  <strong>Быстрый, безопасный и предсказуемый командный интерпретатор (shell) на Rust для Linux.</strong><br/>
+  Ноль внешних зависимостей &bull; Строгая модель ошибок &bull; AST Guard &bull; Гибридные пайплайны &bull; Нативная Lua VM
+</p>
 
-> **Язык:** [English](README.md) | Русский
+<p align="center">
+  <img alt="Rust 1.85+" src="https://img.shields.io/badge/Rust-1.85%2B-orange?style=for-the-badge&logo=rust" />
+  <img alt="Linux" src="https://img.shields.io/badge/Platform-Linux-22c55e?style=for-the-badge&logo=linux&logoColor=white" />
+  <img alt="Zero Deps" src="https://img.shields.io/badge/External_Crates-0-38bdf8?style=for-the-badge" />
+  <img alt="License" src="https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-a855f7?style=for-the-badge" />
+  <img alt="Lua VM" src="https://img.shields.io/badge/Config-Native%20Lua%20VM-6366f1?style=for-the-badge&logo=lua&logoColor=white" />
+</p>
 
-## Текущий статус
+<p align="center">
+  <a href="README.md">English</a> &nbsp;|&nbsp; <b>Русский</b> &nbsp;|&nbsp; <a href="docs/README.md">Документация</a> &nbsp;|&nbsp; <a href="docs/cli.md">Руководство CLI</a> &nbsp;|&nbsp; <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-- **Блок 0 (Workspace и CI):** готов (`Cargo.toml`, строгие workspace-линты, GitHub Actions CI, каркас документации).
-- **Блок 1 (`dimash-syntax`):** завершён — `#![forbid(unsafe_code)]`, без `unwrap`/`expect`/`panic!`, модули `span`, `token`, `lexer`, `ast`, `parser` и `diagnostics` (`E0101`–`E0109`) с точными `line:col` и переопределяемыми через Lua подсказками `HintProvider` (30 unit-тестов + 8 интеграционных тестов).
-- **Блок 2 (`dimash-eval`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних зависимостей, строгая модель ошибок (`E0201`–`E0214`), лексические области видимости (`ScopeStack`), явное раскрытие (без word splitting, чистый Rust glob), `AliasTable`, `FunctionTable` + `CallDepthGuard`, порт `CommandExecutor` для моков, `EvalHooks` и явный мост к `/bin/sh` (41 unit-тест + 11 интеграционных тестов).
-- **Блок 3 (`dimash-runtime`):** завершён — 0 внешних crate-зависимостей, изолированный `extern "C"` слой `sys/`, `PathCache`, RAII `OwnedFd`/`FdRestoreGuard` (`O_CLOEXEC`), zero-alloc `process/` после `fork`, `pipeline/` в общем `pgid` с `pipefail` и устойчивостью к `EPIPE`, `job/` (`JobTable`, `TtyGuard`), async-signal-safe `signal/`, `RuntimeHooks` и 16 встроенных команд `builtin/` (41 unit-тест + 9 интеграционных тестов).
-- **Блок 4 (`dimash-data`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних crate-зависимостей, `DataValue`/`TableData` (упорядоченный `Record`, безопасный доступ `a.b.c`), нативные RFC 8259 JSON/JSONL кодеки (без `serde`/`serde_json`), табличный рендер `to-table` с шириной Unicode/кириллицы, `predicate/` + `ops/` (`where`, `select`, `sort`, `take`), `DataStream` с лимитами буфера и `EPIPE`-безопасным мостом `Value -> Bytes`, а также `DataHooks`/`DataOperator`/`TableFormatter` (47 unit-тестов + 8 интеграционных тестов).
-- **Блок 5 (`dimash-context`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних crate-зависимостей (только `dimash-syntax`), коды `E0501`–`E0508`, детект контекстов (проект/env/SSH) с защитой от циклов симлинков, слои `ContextProfile`, нативный SHA-256 (FIPS 180-4) + fail-safe `TrustStore` (`0600`, атомарная запись), статический AST-guard (`off`/`warn`/`block`, нормализация путей, лимит глубины `CmdSubst`) и `ContextHooks` (5 unit + 10 интеграционных тестов).
-- **Блок 6 (`dimash-history`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних crate-зависимостей (переиспользует JSON/JSONL-кодек `dimash-data`), коды `E0601`–`E0607`, append-only JSONL-хранилище (`0600`) с восстановлением битых строк/UTF-8 и ленивой ротацией, Unicode-безопасный поиск/фильтры, `IncidentSnapshot` с маскированием секретов в `env_diff` и UTF-8-безопасным `TailRingBuffer`, экспорт JSON/Markdown и `HistoryHooks` (18 unit + 9 интеграционных тестов).
-- **Блок 7 (`dimash-line`):** завершён — 0 внешних crate-зависимостей, минимальный изолированный слой `termios`/`winsize` с `// SAFETY:`, коды `E0701`–`E0706`, RAII `RawModeGuard`, `KeyDecoder` (escape-последовательности, UTF-8, bracketed paste, `EINTR` retry), `DiffRenderer`, UTF-8/многострочный `LineBuffer`, раскладки `emacs`/`vi`, подсветка в реальном времени (включая guard-риски), `CompletionEngine`/`PromptEngine` с жёсткими таймаутами, `search_ui` (Up/Down и `Ctrl-R`) и `LineHooks` (13 unit + 4 интеграционных теста).
-- **Блок 8 (`dimash-lua`):** завершён — нативная Rust Lua VM, API `dimash.*`, trait-адаптеры, доверенные проектные конфиги, файловый `require`, watchdog и сборка циклов.
-- **Блок 9 (`dimash-cli`):** режимы команды, скрипта, проверки синтаксиса и REPL; все восемь библиотечных крейтов подключены, есть POSIX-коды выхода и E2E-тесты. См. [руководство CLI](docs/cli.md).
+---
 
-## Ключевые принципы
+## Почему `dimash`?
 
-- **Явная семантика:** никакого неявного word splitting и неожиданного globbing.
-- **Строгая модель ошибок:** ненулевой код возврата по умолчанию прерывает выполнение блока, если ошибка не перехвачена явно (`try/catch`, `or`).
-- **Ноль внешних зависимостей:** в ядре используется только `std`.
-- **Полная кастомизация через Lua:** каждый крейт предоставляет чистые структуры данных и точки расширения.
+Классические shell жертвуют безопасностью и предсказуемостью ради совместимости с историческими «магическими» правилами. **`dimash`** написан с нуля с чистой семантикой, скоростью нативного Rust и полной кастомизацией через встроенную Lua VM:
 
-## Структура репозитория
+| Возможность | Что даёт |
+| --- | --- |
+| **Явная семантика** | Никакого неявного word splitting и случайного globbing, типизированные `WordExpr` |
+| **Строгая модель ошибок** | Ненулевой статус прерывает блок, если ошибка не перехвачена явно (`try/catch`, `or`) |
+| **AST Guard** | Статический анализ команд до запуска (`off` / `warn` / `block`) с правилами для `prod` |
+| **Модель доверия** | Нативный SHA-256 (FIPS 180-4) allowlist (`0600`) для проектных `.dimash.lua` |
+| **Гибридные пайплайны** | Потоки `Bytes` + структурированные `Value` (`where`, `select`, `sort`, `take`, JSON/JSONL/таблицы) |
+| **«Чёрный ящик»** | JSONL-история (`0600`) и снапшоты падений с маскированием секретов |
+| **Интерактивный редактор** | Raw mode, перемещение курсора, `emacs`/`vi`, bracketed paste, `Ctrl-R`, живая подсветка |
+| **Ноль зависимостей** | Только `std` и минимальный изолированный слой POSIX — **0 crate'ов с crates.io** |
 
-```text
-dimash/
-├── Cargo.toml                 # Workspace и строгие линты
-├── .github/workflows/ci.yml   # Проверки fmt, clippy, test, doc
-├── docs/                      # Подробная документация для разработчиков и ИИ
-└── crates/
-    ├── dimash-syntax/         # Лексер, AST, парсер, диагностика (#![forbid(unsafe_code)])
-    ├── dimash-eval/           # Вычислитель, scope, строгие ошибки, хуки (#![forbid(unsafe_code)])
-    ├── dimash-runtime/        # Процессы, пайпы, RAII fd, job control, сигналы, builtins (0 внешних crate'ов)
-    ├── dimash-data/           # Гибридные пайплайны Bytes/Value, операторы, JSON/JSONL/таблицы (#![forbid(unsafe_code)])
-    ├── dimash-context/        # Детект контекстов, SHA-256 allowlist, AST-guard (#![forbid(unsafe_code)])
-    ├── dimash-history/        # JSONL-история 0600, поиск, снапшоты инцидентов, маскирование (#![forbid(unsafe_code)])
-    ├── dimash-line/           # Line editor, RAII termios, подсветка, комплишн, промпт, Ctrl-R (0 внешних crate'ов)
-    ├── dimash-lua/            # Нативная Lua VM и адаптеры подсистем
-    └── dimash-cli/            # Бинарник dimash: аргументы, режимы, REPL и wiring
-```
+---
 
-## Локальные проверки
+## Бенчмарки
+
+<p align="center">
+  <img src="docs/assets/benchmark.svg" alt="Сравнение dimash с sh, bash, zsh и fish" width="100%" />
+</p>
+
+Замеры на Linux (`--release`, `--no-config -c`, **50 прогонов**, меньше — лучше) через [`scripts/bench-shells.sh`](scripts/bench-shells.sh):
+
+| Сценарий | `dimash` (med / p95) | `sh` | `bash` | `zsh` | `fish` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `cold_start` (`true`) | **1.27 / 1.41 мс** | 1.25 / 3.41 мс | 1.28 / 1.34 мс | 1.25 / 3.33 мс | 3.41 / 3.60 мс |
+| `echo_pipeline` (`printf \| wc -c`) | **3.37 / 3.46 мс** | 3.45 / 3.93 мс | 3.40 / 3.85 мс | 3.42 / 3.61 мс | 3.38 / 3.49 мс |
+| `branch_and_var` | **1.24 / 1.33 мс** | 1.23 / 1.33 мс | 1.24 / 1.33 мс | 1.27 / 3.40 мс | 3.44 / 3.52 мс |
+
+- **Память в простое (`VmRSS`):** **3.54 MB** (бюджет NFR: &le; 10 MB)
+- **Перерисовка + подсветка + AST guard (`p95`):** **3.4 мкс** в release (бюджет NFR: &le; 2000 мкс)
+
+---
+
+## Установка
+
+### Из исходников
 
 ```bash
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo doc --workspace --no-deps
+git clone <url-вашего-репозитория> dimash
+cd dimash
+./scripts/install.sh --from-source
 ```
+
+### Из GitHub Releases (с проверкой SHA-256)
+
+```bash
+./scripts/install.sh --repo <owner>/dimash --version v0.1.0
+```
+
+Полезные флаги установщика:
+
+```bash
+./scripts/install.sh --prefix /usr/local --add-to-shells   # Системная установка (root)
+./scripts/install.sh --dry-run --from-source                # Показать план без изменений
+./scripts/install.sh --uninstall                            # Чистое удаление
+```
+
+---
+
+## Быстрый старт
+
+```bash
+dimash                                        # Интерактивный REPL
+dimash -c "let x = 42; if \$x == 42 { echo ok }"
+dimash --check script.dsh                     # Проверка синтаксиса без запуска
+dimash -c "data take '[1,2,3,4]' 2"           # Структурированный JSON-оператор
+dimash -c "guard status"                      # Статус AST guard
+dimash --no-config                            # Запуск без Lua-конфигов
+```
+
+---
+
+## Полная кастомизация через Lua
+
+Все подсистемы настраиваются через встроенную нативную Lua VM (`~/.config/dimash/init.lua`):
+
+```lua
+-- ~/.config/dimash/init.lua
+dimash.line.set_prompt(function(ctx)
+  local tag = ctx.is_prod and "[prod!]" or "[dev]"
+  return tag .. " " .. ctx.cwd .. "> "
+end)
+
+dimash.context.set_guard_mode("warn")
+
+dimash.runtime.register_builtin("hi", function(args)
+  print("Привет из Lua!")
+  return 0
+end)
+```
+
+> Полное описание API и поддерживаемого подмножества Lua — в [`docs/lua/dimash-lua.md`](docs/lua/dimash-lua.md) и [`docs/lua/api.md`](docs/lua/api.md).
+
+---
+
+## Архитектура
+
+Девять крейтов образуют ацикличный граф зависимостей; `unsafe` строго изолирован на границе ОС/TTY:
+
+| Крейт | Безопасность | Назначение |
+| --- | --- | --- |
+| `dimash-syntax` | `#![forbid(unsafe_code)]` | Лексер, AST, рекурсивный парсер, диагностика (`E0101`–`E0109`) |
+| `dimash-eval` | `#![forbid(unsafe_code)]` | Вычислитель, scope, строгие ошибки, алиасы, функции, мост `/bin/sh` |
+| `dimash-runtime` | Минимальный `extern "C"` | Процессы, пайплайны `pgid`, RAII `OwnedFd`, job control, сигналы, builtins |
+| `dimash-data` | `#![forbid(unsafe_code)]` | Потоки `Bytes`/`Value`, RFC 8259 JSON/JSONL, Unicode-таблицы, операторы |
+| `dimash-context` | `#![forbid(unsafe_code)]` | Детект контекстов, SHA-256 `TrustStore`, статический AST `GuardEngine` |
+| `dimash-history` | `#![forbid(unsafe_code)]` | JSONL-история `0600`, поиск, снапшоты инцидентов, маскирование секретов |
+| `dimash-line` | Минимальный `termios` FFI | `RawModeGuard` (`restore`/`reenter`), `KeyDecoder`, `DiffRenderer`, подсветка, комплишн |
+| `dimash-lua` | `#![forbid(unsafe_code)]` | Нативная Lua VM, watchdog, сборщик циклов, адаптеры `dimash.*` |
+| `dimash-cli` | `#![forbid(unsafe_code)]` | Точка входа: CLI-флаги, REPL, запуск скриптов и сборка подсистем |
+
+---
+
+## CI и автоматические релизы
+
+- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** при каждом push и PR в `main` запускает `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` и `cargo doc --workspace --no-deps`.
+- **Release ([`.github/workflows/release.yml`](.github/workflows/release.yml)):** при push любого тега `v*` **сначала** проходят все проверки CI, затем собирается release-бинарник, упаковывается `dimash-x86_64-unknown-linux-gnu.tar.gz` + `.sha256` и автоматически публикуется GitHub Release.
+
+```bash
+git tag -a v0.1.0 -m "dimash v0.1.0"
+git push origin main --tags
+```
+
+---
 
 ## Документация
 
-Карта документации находится в [`docs/README.md`](docs/README.md).
+Полная карта документации — в [`docs/README.md`](docs/README.md).
 
+## Лицензия
 
-> Нативная Lua-VM, пространства имён `dimash.*`, адаптеры хуков подсистем, файловый `require` и сборщик циклов реализованы. Язык и стандартная библиотека остаются документированным подмножеством Lua; см. [API и ограничения `dimash-lua`](docs/lua/dimash-lua.md).
+Распространяется под лицензией MIT или Apache-2.0 на ваш выбор.

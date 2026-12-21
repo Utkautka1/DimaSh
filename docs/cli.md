@@ -15,7 +15,9 @@ dimash --help | --version
 
 `-c` runs one parsed program. Script arguments are exposed as `$0`, `$1`, and so on. The parser does not split arguments supplied by the operating system. Script input must be valid UTF-8; read errors produce status `1` and a path-specific diagnostic. `--check` only parses and formats diagnostics; it does not load Lua or execute commands. `--no-config` disables both user and trusted project Lua files.
 
-The REPL uses raw terminal mode, bracketed paste, multiline syntax detection, the configured Lua prompt/keymap/completion provider, the AST guard and persistent evaluator state. When stdin is redirected, the program reads it as one script source and does not print prompts.
+The REPL uses raw terminal mode while editing, bracketed paste, multiline syntax detection, the configured Lua prompt/keymap/completion provider, the AST guard and persistent evaluator state. When a command is submitted, the REPL emits `\r\n` so the command remains in scrollback, disables bracketed paste, temporarily restores cooked terminal mode so `OPOST` (`\n` -> `\r\n`) and `Ctrl-C`/`Ctrl-Z` signals work natively for child processes, and re-enters raw mode for the next prompt. `format_redraw_frame` moves the terminal cursor back to the buffer position so arrow keys, `Home`/`End`, and word navigation edit mid-line cleanly. When stdin is redirected, the program reads it as one script source and does not print prompts.
+
+External commands run in their own process groups. In an interactive session, `Ctrl-Z` suspends the foreground command and returns to the prompt; `jobs` lists jobs, `bg [%id]` resumes one in the background, and `fg [%id]` returns it to the terminal and waits for completion. `Ctrl-C` is delivered to the foreground job while the shell remains available.
 
 ## Exit statuses
 
@@ -47,3 +49,17 @@ cargo run --release -p dimash-cli -- --no-config -c 'printf "dimash OK\\n"'
 ```
 
 The normal verification suite is `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`. Startup and RSS limits should be measured from the release binary on the target machine; debug-build measurements are not representative.
+
+## Shell comparison benchmarks
+
+Run `scripts/bench-shells.sh [runs]` (builds `--release` if missing) to compare `dimash --no-config -c` against installed `sh`, `bash`, `zsh`, and `fish`.
+
+Measured on this Linux host (50 runs each, lower is better):
+
+| Scenario | `dimash` median / p95 | `sh` | `bash` | `zsh` | `fish` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `cold_start` (`true`) | **1.27 / 1.41 ms** | 1.25 / 3.41 ms | 1.28 / 1.34 ms | 1.25 / 3.33 ms | 3.41 / 3.60 ms |
+| `echo_pipeline` (`printf \| wc -c`) | **3.37 / 3.46 ms** | 3.45 / 3.93 ms | 3.40 / 3.85 ms | 3.42 / 3.61 ms | 3.38 / 3.49 ms |
+| `branch_and_var` | **1.24 / 1.33 ms** | 1.23 / 1.33 ms | 1.24 / 1.33 ms | 1.27 / 3.40 ms | 3.44 / 3.52 ms |
+
+Idle `VmRSS` measured via `/proc/<pid>/status`: **3.54 MB (3624 kB)** (NFR budget: ≤ 10 MB).

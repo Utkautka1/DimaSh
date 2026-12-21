@@ -27,14 +27,14 @@ flowchart LR
 | --- | --- |
 | `src/error/` | Коды ошибок `E0701`–`E0706`, `LineError`, `LineResult`. |
 | `src/terminal/sys.rs` | Изолированный `extern "C"` слой (`termios`, `tcgetattr`, `tcsetattr`, `ioctl(TIOCGWINSZ)`, `read` с `EINTR`, `isatty`) и mock-совместимый трейт `TerminalBackend`. |
-| `src/terminal/raw_guard.rs` | RAII-охранник `RawModeGuard`, восстанавливающий `termios` при любом выходе (`Drop`, ошибка, отмена). |
+| `src/terminal/raw_guard.rs` | RAII-охранник `RawModeGuard`, восстанавливающий `termios` при любом выходе (`Drop`, ошибка, отмена) и поддерживающий `reenter()` для временной передачи терминала дочерним процессам. |
 | `src/terminal/key.rs` | Потоковый декодер `KeyDecoder`: стрелки, `Home`/`End`/`Delete`, `Ctrl`/`Alt`, многобайтовый UTF-8 и bracketed paste `\x1b[200~...\x1b[201~`. |
 | `src/terminal/render.rs` | `WinSize`, константы `BRACKETED_PASTE_ENABLE`/`DISABLE` и дифференциальный рендерер `DiffRenderer` (минимальный ANSI-патч для ≤ 2 мс p95). |
 | `src/buffer/` | `LineBuffer`: курсор строго на границах UTF-8, перемещение по символам/словам/строкам, проверка `ParseStatus::Incomplete`, безопасная вставка `insert_paste` без автозапуска. |
 | `src/keymap/` | `KeymapMode::Emacs` и переключаемый `KeymapMode::Vi` (`Insert` ↔ `Normal`) с приоритетным вызовом `KeymapHook`. |
 | `src/highlight/` | `Highlighter` и `ColorTheme`: команды, неизвестные команды, строки, операторы, ключевые слова, комментарии, переменные и `Style::GuardRisk` от `GuardEngine`. |
 | `src/completion/` | `CompletionEngine`, `CompletionRule`, `CompletionMenu`, `complete_paths`, `complete_executables`, `complete_rules` с жёстким таймаутом через `mpsc::recv_timeout`. |
-| `src/prompt/` | `PromptContext`, `default_prompt`, `PromptEngine` с жёстким таймаутом и откатом к `default_prompt`. |
+| `src/prompt/` | `PromptContext`, `default_prompt` (полный путь с сокращением `$HOME` до `~`), `PromptEngine` с жёстким таймаутом и откатом к `default_prompt`. |
 | `src/search_ui/` | `HistoryNavigator` (Up/Down по префиксу) и `IncrementalSearch` (`Ctrl-R` по подстроке + фильтр `context`/`StatusFilter`). |
 | `src/hooks/` | `PromptProvider`, `CompletionProvider`, `HighlightTheme`, `KeymapHook`, `LineHooks`, `NoopLineHooks`. |
 

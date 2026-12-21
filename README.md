@@ -1,60 +1,158 @@
-# dimash
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="dimash — fast, safe, predictable Linux shell written in Rust" width="100%" />
+</p>
 
-Fast, safe, and predictable command shell written from scratch in Rust for Linux — with zero external crate dependencies and full Lua customizability.
+<p align="center">
+  <strong>Fast, safe, and predictable command shell written from scratch in Rust for Linux.</strong><br/>
+  Zero external crate dependencies &bull; Strict error model &bull; AST Guard &bull; Hybrid data pipelines &bull; Native Lua VM
+</p>
 
-> **Language:** English | [Русский](README.ru.md)
+<p align="center">
+  <img alt="Rust 1.85+" src="https://img.shields.io/badge/Rust-1.85%2B-orange?style=for-the-badge&logo=rust" />
+  <img alt="Linux" src="https://img.shields.io/badge/Platform-Linux-22c55e?style=for-the-badge&logo=linux&logoColor=white" />
+  <img alt="Zero Deps" src="https://img.shields.io/badge/External_Crates-0-38bdf8?style=for-the-badge" />
+  <img alt="License" src="https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-a855f7?style=for-the-badge" />
+  <img alt="Lua VM" src="https://img.shields.io/badge/Config-Native%20Lua%20VM-6366f1?style=for-the-badge&logo=lua&logoColor=white" />
+</p>
 
-## Status
+<p align="center">
+  <b>English</b> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a> &nbsp;|&nbsp; <a href="docs/README.md">Documentation</a> &nbsp;|&nbsp; <a href="docs/cli.md">CLI Guide</a> &nbsp;|&nbsp; <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-- **Block 0 (Workspace & CI):** ready (`Cargo.toml`, strict workspace lints, GitHub Actions CI, documentation skeleton).
-- **Block 1 (`dimash-syntax`):** completed with `#![forbid(unsafe_code)]`, zero panics, lexer, AST, recursive-descent parser, diagnostics (`E0101`–`E0109`) with `line:col` spans and Lua-overridable `HintProvider` (30 unit tests + 8 integration tests passing).
-- **Block 2 (`dimash-eval`):** completed with `#![forbid(unsafe_code)]`, zero external deps, strict error model (`E0201`–`E0214`), lexical `ScopeStack`, explicit expansion (no word splitting, pure-Rust glob), `AliasTable`, `FunctionTable` + `CallDepthGuard`, mockable `CommandExecutor`, `EvalHooks`, and explicit `/bin/sh` bridge (41 unit tests + 11 integration tests passing).
-- **Block 3 (`dimash-runtime`):** completed with zero external crate deps, isolated `extern "C"` POSIX layer (`sys/`), `PathCache`, RAII `OwnedFd`/`FdRestoreGuard` (`O_CLOEXEC`), zero-alloc post-`fork` `process/`, shared-`pgid` `pipeline/` with `pipefail` and `EPIPE` safety, `job/` (`JobTable`, `TtyGuard`), async-signal-safe `signal/`, `RuntimeHooks`, and 16 `builtin/` commands (41 unit tests + 9 integration tests passing).
-- **Block 4 (`dimash-data`):** completed with `#![forbid(unsafe_code)]`, zero external crate deps, `DataValue`/`TableData` (ordered `Record`, safe `a.b.c` lookup), native RFC 8259 JSON/JSONL codecs (no `serde`/`serde_json`), Unicode-width `to-table` formatter, `predicate/` + `ops/` (`where`, `select`, `sort`, `take`), `DataStream` with buffer limits and `EPIPE`-safe `Value -> Bytes` bridge, and `DataHooks`/`DataOperator`/`TableFormatter` (47 unit tests + 8 integration tests passing).
-- **Block 5 (`dimash-context`):** completed with `#![forbid(unsafe_code)]`, zero external deps (depends only on `dimash-syntax`), error codes `E0501`–`E0508`, project/env/SSH context detection with symlink cycle protection, layered `ContextProfile`, native FIPS 180-4 SHA-256 + fail-safe `TrustStore` (`0600`, atomic writes), static AST `GuardEngine` (`off`/`warn`/`block`, normalized paths, `CmdSubst` recursion cap), and `ContextHooks` (5 unit + 10 integration tests passing).
-- **Block 6 (`dimash-history`):** completed with `#![forbid(unsafe_code)]`, zero external deps (reuses `dimash-data` JSON/JSONL codec), error codes `E0601`–`E0607`, append-only `0600` JSONL store with corrupt-line/UTF-8 recovery and lazy rotation, Unicode-safe search/filters, `IncidentSnapshot` with `env_diff` secret masking and UTF-8-safe `TailRingBuffer`, JSON/Markdown export, and `HistoryHooks` (18 unit + 9 integration tests passing).
-- **Block 7 (`dimash-line`):** completed with zero external deps and minimal isolated `termios`/`winsize` FFI (`// SAFETY:`), error codes `E0701`–`E0706`, RAII `RawModeGuard`, `KeyDecoder` (escape sequences, UTF-8, bracketed paste, `EINTR` retry), `DiffRenderer`, UTF-8/multiline `LineBuffer`, `emacs`/`vi` keymap, real-time `Highlighter` (with `GuardEngine` risk highlighting), timeout-bounded `CompletionEngine`/`PromptEngine`, `search_ui` (Up/Down & `Ctrl-R`), and `LineHooks` (13 unit + 4 integration tests passing).
-- **Block 8 (`dimash-lua`):** completed with the native Rust Lua VM, `dimash.*` APIs, trait adapters, trusted project config loading, adjacent-file `require`, watchdog and cycle collection.
-- **Block 9 (`dimash-cli`):** command, script, syntax-check and REPL modes; all eight library crates are workspace dependencies, with POSIX exit mapping and E2E coverage. See [CLI guide](docs/cli.md).
+---
 
-## Key Design Principles
+## Why `dimash`?
 
-- **Explicit semantics:** no implicit word splitting and no unexpected globbing.
-- **Strict error model:** non-zero exit codes stop execution unless explicitly handled (`try/catch`, `or`).
-- **Zero external dependencies:** standard library (`std`) only for core crates.
-- **Lua-first customization:** every configurable subsystem exposes clean hooks and data views for Lua.
+Legacy shells trade safety and predictability for decades of quirks. **`dimash`** is built from the ground up with clean semantics, Rust-level speed, and full user control through an embedded native Lua VM:
 
-## Repository Layout
+| Feature | What you get |
+| --- | --- |
+| **Explicit Semantics** | No implicit word splitting, no accidental globbing, typed `WordExpr` segments |
+| **Strict Error Model** | Non-zero exit codes stop execution unless explicitly handled with `try/catch` or `or` |
+| **AST Guard** | Static analysis before execution (`off` / `warn` / `block`) with `prod` context rules |
+| **Trust Model** | Native FIPS 180-4 SHA-256 allowlist (`0600`) for project `.dimash.lua` files |
+| **Hybrid Pipelines** | Raw `Bytes` + structured `Value` (`where`, `select`, `sort`, `take`, JSON/JSONL/table) |
+| **Incident Black Box** | `0600` JSONL history + automatic failure snapshots with secret masking |
+| **Interactive Editor** | Raw-mode line editing, cursor navigation, `emacs`/`vi` keymaps, bracketed paste, `Ctrl-R` |
+| **Zero Dependencies** | `std`-only core crates + minimal isolated POSIX layer — **0 crates from crates.io** |
 
-```text
-dimash/
-├── Cargo.toml                 # Workspace config and strict lints
-├── .github/workflows/ci.yml   # fmt, clippy, test, doc checks
-├── docs/                      # Detailed guides for humans and AI agents
-└── crates/
-    ├── dimash-syntax/         # Lexer, AST, parser, diagnostics (#![forbid(unsafe_code)])
-    ├── dimash-eval/           # Evaluator, scopes, strict errors, hooks (#![forbid(unsafe_code)])
-    ├── dimash-runtime/        # Processes, pipelines, RAII fds, jobs, signals, builtins (0 external deps)
-    ├── dimash-data/           # Hybrid Bytes/Value pipelines, operators, JSON/JSONL/table codecs (#![forbid(unsafe_code)])
-    ├── dimash-context/        # Context detection, SHA-256 trust allowlist, AST guard (#![forbid(unsafe_code)])
-    ├── dimash-history/        # 0600 JSONL history, search, incident snapshots, secret masking (#![forbid(unsafe_code)])
-    ├── dimash-line/           # Line editor, RAII termios, highlight, completion, prompt, Ctrl-R (0 external deps)
-    ├── dimash-lua/            # Native Lua VM and subsystem adapters (#![forbid(unsafe_code)])
-    └── dimash-cli/            # dimash binary: args, runner, editor, subsystem wiring
-```
+---
 
-## Verification Commands
+## Performance Benchmarks
+
+<p align="center">
+  <img src="docs/assets/benchmark.svg" alt="dimash benchmarks vs sh, bash, zsh, and fish" width="100%" />
+</p>
+
+Measured on Linux (`--release`, `--no-config -c`, **50 runs**, lower is better) using [`scripts/bench-shells.sh`](scripts/bench-shells.sh):
+
+| Scenario | `dimash` (med / p95) | `sh` | `bash` | `zsh` | `fish` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `cold_start` (`true`) | **1.27 / 1.41 ms** | 1.25 / 3.41 ms | 1.28 / 1.34 ms | 1.25 / 3.33 ms | 3.41 / 3.60 ms |
+| `echo_pipeline` (`printf \| wc -c`) | **3.37 / 3.46 ms** | 3.45 / 3.93 ms | 3.40 / 3.85 ms | 3.42 / 3.61 ms | 3.38 / 3.49 ms |
+| `branch_and_var` | **1.24 / 1.33 ms** | 1.23 / 1.33 ms | 1.24 / 1.33 ms | 1.27 / 3.40 ms | 3.44 / 3.52 ms |
+
+- **Idle memory (`VmRSS`):** **3.54 MB** (NFR budget: &le; 10 MB)
+- **Line editor render + guard + highlight (`p95`):** **3.4 &mu;s** in release (NFR budget: &le; 2000 &mu;s)
+
+---
+
+## Installation
+
+### From source (recommended right now)
 
 ```bash
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo doc --workspace --no-deps
+git clone <your-repo-url> dimash
+cd dimash
+./scripts/install.sh --from-source
 ```
+
+### From GitHub Releases (with SHA-256 verification)
+
+```bash
+./scripts/install.sh --repo <owner>/dimash --version v0.1.0
+```
+
+Useful installer flags:
+
+```bash
+./scripts/install.sh --prefix /usr/local --add-to-shells   # System-wide install (root)
+./scripts/install.sh --dry-run --from-source                # Preview actions safely
+./scripts/install.sh --uninstall                            # Clean removal
+```
+
+---
+
+## Quick Start
+
+```bash
+dimash                                        # Start interactive REPL
+dimash -c "let x = 42; if \$x == 42 { echo ok }"
+dimash --check script.dsh                     # Syntax check without executing
+dimash -c "data take '[1,2,3,4]' 2"           # Structured JSON operator
+dimash -c "guard status"                      # Inspect active AST guard mode
+dimash --no-config                            # Bypass user and project Lua configs
+```
+
+---
+
+## Full Lua Customization
+
+Every configurable subsystem is exposed through the native Rust Lua VM (`~/.config/dimash/init.lua`):
+
+```lua
+-- ~/.config/dimash/init.lua
+dimash.line.set_prompt(function(ctx)
+  local tag = ctx.is_prod and "[prod!]" or "[dev]"
+  return tag .. " " .. ctx.cwd .. "> "
+end)
+
+dimash.context.set_guard_mode("warn")
+
+dimash.runtime.register_builtin("hi", function(args)
+  print("Hello from Lua!")
+  return 0
+end)
+```
+
+> See [`docs/lua/dimash-lua.md`](docs/lua/dimash-lua.md) and [`docs/lua/api.md`](docs/lua/api.md) for the complete API and documented language subset.
+
+---
+
+## Architecture
+
+Nine workspace crates form a clean acyclic dependency graph with `unsafe` strictly isolated to OS/TTY boundaries:
+
+| Crate | Safety | Responsibility |
+| --- | --- | --- |
+| `dimash-syntax` | `#![forbid(unsafe_code)]` | Lexer, AST, recursive-descent parser, diagnostics (`E0101`–`E0109`) |
+| `dimash-eval` | `#![forbid(unsafe_code)]` | Evaluator, lexical scopes, strict errors, aliases, functions, `/bin/sh` bridge |
+| `dimash-runtime` | Minimal `extern "C"` | Processes, shared-`pgid` pipelines, RAII `OwnedFd`, job control, signals, builtins |
+| `dimash-data` | `#![forbid(unsafe_code)]` | `Bytes`/`Value` streams, RFC 8259 JSON/JSONL codecs, Unicode tables, operators |
+| `dimash-context` | `#![forbid(unsafe_code)]` | Context detection, FIPS 180-4 SHA-256 `TrustStore`, static AST `GuardEngine` |
+| `dimash-history` | `#![forbid(unsafe_code)]` | `0600` JSONL history, search, incident snapshots, secret masking, JSON/Markdown export |
+| `dimash-line` | Minimal `termios` FFI | `RawModeGuard` (`restore`/`reenter`), `KeyDecoder`, `DiffRenderer`, highlight, completion |
+| `dimash-lua` | `#![forbid(unsafe_code)]` | Native bytecode Lua VM, watchdog, cycle collector, `dimash.*` subsystem adapters |
+| `dimash-cli` | `#![forbid(unsafe_code)]` | Binary entrypoint: CLI flags, REPL, script runner, subsystem wiring |
+
+---
+
+## Automated CI & Releases
+
+- **CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** runs `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and `cargo doc --workspace --no-deps` on every push and PR to `main`.
+- **Release ([`.github/workflows/release.yml`](.github/workflows/release.yml)):** pushing any `v*` tag runs the **entire** CI check suite first, then builds the release binary, creates `dimash-x86_64-unknown-linux-gnu.tar.gz` + `.sha256`, and automatically publishes a GitHub Release with generated notes.
+
+```bash
+git tag -a v0.1.0 -m "dimash v0.1.0"
+git push origin main --tags
+```
+
+---
 
 ## Documentation
 
-See [`docs/README.md`](docs/README.md) for the full documentation map.
+Full documentation lives in [`docs/README.md`](docs/README.md).
 
+## License
 
-> The native Lua VM, `dimash.*` namespaces, subsystem hook adapters, adjacent-file `require`, and cycle collection are implemented. The language and standard library remain a documented Lua subset; see [the `dimash-lua` API and limits](docs/lua/dimash-lua.md).
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE) at your option.

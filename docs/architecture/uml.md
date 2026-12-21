@@ -1,6 +1,6 @@
 # UML проекта `dimash`
 
-Обновлено: 2026-12-21 — `dimash-cli` добавлен как точка композиции всех восьми библиотечных крейтов; Lua VM и subsystem adapters подключаются лениво.
+Обновлено: 2026-12-21 — `dimash-cli` добавлен как точка композиции всех восьми библиотечных крейтов; job control передаёт терминал process group foreground-команды и возвращает его shell после завершения или остановки.
 
 ## Компоненты workspace
 
@@ -56,6 +56,9 @@ flowchart LR
     Session --> Eval["dimash-eval: Evaluator"]
     Eval --> Wiring["wiring::ProcessExecutor"]
     Wiring --> Runtime["dimash-runtime: process / pipeline / builtins"]
+    Runtime --> Jobs["JobTable: jobs / fg / bg"]
+    Jobs --> TTY["TtyGuard: tcsetpgrp + termios"]
+    Runtime --> Signals["SignalController: shell ignores job-control signals"]
     Wiring --> Data["dimash-data: JSON + operators"]
     Wiring --> History["dimash-history: command / incident stores"]
     Lua["dimash-lua hooks"] -.-> Session

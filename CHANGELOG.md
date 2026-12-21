@@ -5,8 +5,26 @@
 
 ## [Unreleased]
 
+### Fixed
+- **REPL (`dimash-cli` / `dimash-line`):**
+  - Временно восстанавливается cooked mode терминала (`BRACKETED_PASTE_DISABLE` + `RawModeGuard::restore`) на время выполнения команды, с повторным входом через `RawModeGuard::reenter()` перед следующим промптом: устранены «лесенка»/склейка вывода команд (`OPOST`) и перехват `Ctrl-C`/`Ctrl-Z`.
+  - После нажатия `Enter` выводится `\r\n` (а на `Ctrl-C` — `^C\r\n`, на EOF — `\r\n`), благодаря чему `cd` и другие тихие команды остаются в истории экрана над новым промптом.
+  - Перерисовка строки `format_redraw_frame` возвращает курсор терминала на реальную позицию в буфере (`\x1b[{back}D`) и поддерживает `MoveWordLeft`/`MoveWordRight` (`Alt-B`/`Alt-F`).
+  - Исправлено завершение REPL по builtin `exit`: `ProcessExecutor` хранит отдельный `session_exit_status`, чтобы `dimash-eval` не «съедал» запрос на выход раньше `ShellSession`.
+  - `default_prompt` показывает полный путь с сокращением `$HOME` до `~` вместо только имени последней папки.
+- **Runtime (`dimash-runtime`):**
+  - `TtyGuard::acquire` корректно возвращает неактивный охранник на `ENOTTY`, а `enable_job_control` переиспользует `saved_termios` и пропускает `tcsetattr`, если `ICANON | ECHO | ISIG` уже включены (устраняет `EIO (errno=5)` и лишние сисколлы).
+  - `drain_process` использует блокирующий `waitpid(WUNTRACED)` при отсутствии captured pipe и спин-бэкофф вместо постоянной задержки `200 мкс`.
+- **Производительность (`dimash-cli`):**
+  - В неинтерактивных режимах (`-c`, скрипт) отключена запись `history.jsonl` на диск (история пишется только в REPL).
+  - При `--no-config` не читается `trusted-projects.json` и не обходятся 32 родительские директории в поисках маркеров проекта.
+  - На release-бенчмарках (50 прогонов): `cold_start` `1.27 ms` (p95 `1.41 ms`), `echo_pipeline` `3.37 ms` (p95 `3.46 ms`, быстрее `sh`/`bash`/`zsh`/`fish`), `branch_and_var` `1.24 ms` (p95 `1.33 ms`), `VmRSS` `3.54 MB`.
+
 ### Added
-- **Блок 9 — `dimash-cli`:** добавлены режимы `-c`, скрипт с позиционными аргументами, `--check`, `--no-config`, `--help` и `--version`; REPL подключает evaluator, guard, историю, Lua prompt/keymap/completion и runtime. Добавлена команда `data` с JSON-кодеком, операторами `where`/`select`/`sort`/`take` и Lua custom operator. Реализованы POSIX-статусы и E2E-проверки кавычек, пайпов, редиректов, скриптов и битого UTF-8. Подробности — [`docs/cli.md`](docs/cli.md).
+- **Бенчмарки сравнения shell:** добавлен скрипт [`scripts/bench-shells.sh`](scripts/bench-shells.sh) и таблица замеров против `sh`, `bash`, `zsh`, `fish` и `VmRSS` в [`docs/cli.md`](docs/cli.md).
+
+### Added
+- **Блок 9 — `dimash-cli`:** добавлены режимы `-c`, скрипт с позиционными аргументами, `--check`, `--no-config`, `--help` и `--version`; REPL подключает evaluator, guard, историю, Lua prompt/keymap/completion и runtime. Добавлена команда `data` с JSON-кодеком, операторами `where`/`select`/`sort`/`take` и Lua custom operator. Реализованы POSIX-статусы, foreground/background job control (`Ctrl-Z`, `jobs`, `fg`, `bg`) и E2E-проверки кавычек, пайпов, редиректов, скриптов, сигналов и битого UTF-8. Подробности — [`docs/cli.md`](docs/cli.md).
 - **Блок 0 — Фундамент workspace и CI:**
   - Корневой `Cargo.toml` (`resolver = "2"`, `edition = "2024"`, `rust-version = "1.85"`).
   - Строгие workspace-линты: `missing_docs = "warn"`, `clippy::unwrap_used = "deny"`, `clippy::expect_used = "deny"`, `clippy::panic = "deny"`, `clippy::dbg_macro = "deny"`, `clippy::unimplemented = "deny"`.
@@ -89,8 +107,6 @@
 
 ### Fixed
 - **`dimash-syntax`:** исправлена реконструкция пробелов внутри `$(...)` (`collect_cmd_subst` теперь ставит пробел только при байтовом зазоре между токенами вместо ошибочной эвристики перед `Minus`) и добавлен `parse_arg_word` для ключевых слов в позиции аргумента команды (например, `dd if=/dev/zero of=/dev/sda`).
-
-## [Unreleased]
 
 ### Added
 - Добавлен crate `dimash-lua` с нативной bytecode-VM, watchdog, cycle collector, bridge, соседним `require` и TrustStore-проверкой project modules. Реализованы `dimash.*` namespaces и адаптеры syntax/eval/runtime/data/context/history/line.
