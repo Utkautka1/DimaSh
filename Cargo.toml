@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/dimash-syntax",
     "crates/dimash-eval",
+    "crates/dimash-runtime",
 ]
 
 [workspace.package]

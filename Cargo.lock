@@ -10,5 +10,9 @@ dependencies = [
 ]
 
 [[package]]
+name = "dimash-runtime"
+version = "0.1.0"
+
+[[package]]
 name = "dimash-syntax"
 version = "0.1.0"
