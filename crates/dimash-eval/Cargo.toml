@@ -1,0 +1,15 @@
+[package]
+name = "dimash-eval"
+description = "Safe, strict evaluator with lexical scopes, explicit expansion and Lua hooks for dimash"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+dimash-syntax = { path = "../dimash-syntax" }
+
+[lints]
+workspace = true
