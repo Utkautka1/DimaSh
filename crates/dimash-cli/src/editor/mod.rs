@@ -162,8 +162,11 @@ fn read_line(
     status: u8,
     session: &ShellSession,
 ) -> Option<Option<String>> {
-    let mut state = LineReadState::new(session);
+    let mut state = LineReadState::new(session, status);
     osc::emit(osc::prompt_start_seq());
+    if !state.prompt_header.is_empty() {
+        write_raw_bytes(state.prompt_header.as_bytes());
+    }
     loop {
         redraw(&mut state, status, session);
         if let Some(line) = read_and_dispatch(backend, decoder, keymap, &mut state, session)? {
@@ -182,13 +185,17 @@ struct LineReadState {
     highlighter: Highlighter,
     abbrs: AbbrTable,
     search: Option<SearchOverlay>,
+    prompt_header: String,
+    prompt_tail: String,
 }
 
 impl LineReadState {
-    fn new(session: &ShellSession) -> Self {
+    fn new(session: &ShellSession, status: u8) -> Self {
         let entries = session.history_entries();
         let history: Vec<String> = entries.iter().map(|entry| entry.cmd.clone()).collect();
         let history_index = history.len();
+        let context = session.prompt_context(i32::from(status), false);
+        let (prompt_header, prompt_tail) = resolve_prompt_parts(&context, session);
         Self {
             buffer: LineBuffer::new(),
             entries,
@@ -199,6 +206,8 @@ impl LineReadState {
             highlighter: Highlighter::default(),
             abbrs: AbbrTable::default(),
             search: None,
+            prompt_header,
+            prompt_tail,
         }
     }
 }
@@ -548,7 +557,11 @@ fn redraw(state: &mut LineReadState, status: u8, session: &ShellSession) {
         return;
     }
     let context = session.prompt_context(i32::from(status), state.continuation);
-    let prompt = render_prompt(&context, session);
+    let prompt = if state.continuation {
+        "\x1b[90m...❯\x1b[0m "
+    } else {
+        state.prompt_tail.as_str()
+    };
     let text = state.buffer.as_str();
     let spans =
         state
@@ -563,8 +576,28 @@ fn redraw(state: &mut LineReadState, status: u8, session: &ShellSession) {
     } else {
         ""
     };
-    let frame = format_redraw_frame(&prompt, text, &highlighted, state.buffer.cursor(), ghost);
+    let frame = format_redraw_frame(prompt, text, &highlighted, state.buffer.cursor(), ghost);
     write_raw_bytes(frame.as_bytes());
+}
+
+/// Разделяет многострочный промпт на заголовок (пишется 1 раз) и активную строку ввода.
+fn resolve_prompt_parts(
+    context: &dimash_line::PromptContext,
+    session: &ShellSession,
+) -> (String, String) {
+    let full = render_prompt(context, session);
+    split_multiline_prompt(&full)
+}
+
+fn split_multiline_prompt(full: &str) -> (String, String) {
+    let normalized = full.replace("\r\n", "\n");
+    let trimmed = normalized.trim_start_matches('\n');
+    let Some((head, tail)) = trimmed.rsplit_once('\n') else {
+        return (String::new(), trimmed.to_owned());
+    };
+    let mut header = head.replace('\n', "\r\n");
+    header.push_str("\r\n");
+    (header, tail.to_owned())
 }
 
 fn render_prompt(context: &dimash_line::PromptContext, session: &ShellSession) -> String {
@@ -574,7 +607,24 @@ fn render_prompt(context: &dimash_line::PromptContext, session: &ShellSession) -
             return rendered.text;
         }
     }
+    if let Some(native) = run_dimaster_prompt(context.last_exit_code) {
+        return native;
+    }
     format_colored_default_prompt(context)
+}
+
+/// Вызывает нативный `dimaster prompt` (замена starship из DimaSter), если установлен.
+fn run_dimaster_prompt(exit_code: i32) -> Option<String> {
+    let output = std::process::Command::new("dimaster")
+        .args(["prompt", "--shell", "fish", "--status"])
+        .arg(exit_code.to_string())
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8(output.stdout).ok()?;
+    (!text.is_empty()).then_some(text)
 }
 
 /// Красивый промпт по умолчанию с Nerd Font иконками и git-веткой (без spawn `git`).
@@ -764,6 +814,13 @@ mod tests {
             Some("8b26823".to_owned())
         );
         assert_eq!(parse_git_head("invalid"), None);
+    }
+
+    #[test]
+    fn splits_multiline_dimaster_prompt_into_header_and_tail() {
+        let (head, tail) = split_multiline_prompt("\npill1 pill2\n➜ ");
+        assert_eq!(head, "pill1 pill2\r\n");
+        assert_eq!(tail, "➜ ");
     }
 
     #[test]
