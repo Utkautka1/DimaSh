@@ -27,6 +27,13 @@ pub(crate) fn resolve_interactive_command(
         "git" => with_no_env(resolve_git(args)),
         "vim" => resolve_editor("vim", args),
         "nvim" => resolve_editor("nvim", args),
+        "hx" | "helix" => resolve_helix(name, args),
+        "lazygit" | "lazydocker" | "k9s" | "btop" | "htop" | "yazi" => resolve_tui(name, args),
+        "python" => with_no_env(resolve_python(args)),
+        "pytest" => with_no_env((
+            "pytest".to_owned(),
+            prepend_if_missing(args, "--color=auto", "--color"),
+        )),
         "df" | "free" => with_no_env(prepend_human_flag(name, args)),
         "ip" => with_no_env((
             "ip".to_owned(),
@@ -56,8 +63,36 @@ fn resolve_editor(name: &str, args: &[String]) -> (String, Vec<String>, Vec<(Str
     } else {
         name
     };
+    resolve_tui(bin, args)
+}
+
+fn resolve_helix(name: &str, args: &[String]) -> (String, Vec<String>, Vec<(String, String)>) {
+    let bin = if command_in_path(name) {
+        name
+    } else if name == "hx" && command_in_path("helix") {
+        "helix"
+    } else if name == "helix" && command_in_path("hx") {
+        "hx"
+    } else {
+        name
+    };
+    resolve_tui(bin, args)
+}
+
+fn resolve_tui(bin: &str, args: &[String]) -> (String, Vec<String>, Vec<(String, String)>) {
     let env = vec![("COLORTERM".to_owned(), "truecolor".to_owned())];
     (bin.to_owned(), args.to_vec(), env)
+}
+
+fn resolve_python(args: &[String]) -> (String, Vec<String>) {
+    let bin = if command_in_path("python") {
+        "python"
+    } else if command_in_path("python3") {
+        "python3"
+    } else {
+        "python"
+    };
+    (bin.to_owned(), args.to_vec())
 }
 
 fn prepend_human_flag(name: &str, args: &[String]) -> (String, Vec<String>) {
