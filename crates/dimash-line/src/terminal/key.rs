@@ -235,6 +235,13 @@ fn decode_ascii(byte: u8) -> Key {
 }
 
 fn map_csi(params: &[u8], final_byte: u8) -> Option<Key> {
+    if params == b"1;3" {
+        return match final_byte {
+            b'C' => Some(Key::Alt('f')),
+            b'D' => Some(Key::Alt('b')),
+            _ => None,
+        };
+    }
     let key = match final_byte {
         b'A' => Key::Up,
         b'B' => Key::Down,
