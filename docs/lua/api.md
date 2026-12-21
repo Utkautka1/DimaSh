@@ -24,9 +24,9 @@
 | `dimash-eval` | Реакция на старт/ошибку вычисления, отсутствующие переменные, строгий режим (`fail_fast`), вызов Lua-функций из выражений | `EvalHooks` + `NoopEvalHooks` (реализованы в `dimash-eval::hooks`) | `dimash.hooks`, `dimash.config` |
 | `dimash-runtime` | Перехват до/после запуска процесса, смена каталога, пользовательские встроенные команды (builtins) и переопределение стандартных | `RuntimeHooks` + `NoopRuntimeHooks` (реализованы в `dimash-runtime::hooks`), `BuiltinRegistry` (в `dimash-runtime::builtin`) | `dimash.hooks`, `dimash.builtin` |
 | `dimash-data` | Собственные операторы пайплайна, пользовательские предикаты/компараторы, формат и тема таблиц (`to-table`) | `DataHooks` + `NoopDataHooks`, `DataOperator`, `TableFormatter` (реализованы в `dimash-data::hooks`) | `dimash.data`, `dimash.theme` |
-| `dimash-context` | Собственные детекторы контекстов (маркеры, env, SSH), профили, правила AST-guard и шаблоны подтверждения | `ContextDetector`, `GuardRule` | `dimash.context`, `dimash.guard` |
-| `dimash-history` | Фильтр записи `should_record`, список маскируемых секретов в `env_diff`, лимиты хвостов, шаблон Markdown-отчёта | `HistoryFilter`, `SnapshotPolicy` | `dimash.history` |
-| `dimash-line` | Левый/правый/многострочный промпт, цветовая тема подсветки, провайдеры комплишна, кейбиндинги (`emacs`/`vi`) | `PromptProvider`, `CompletionProvider`, `HighlightTheme`, `KeymapHook` | `dimash.prompt`, `dimash.completion`, `dimash.theme` |
+| `dimash-context` | Собственные детекторы контекстов (маркеры, env, SSH), профили, правила AST-guard и шаблоны подтверждения | `ContextDetector`, `GuardRule`, `ContextHooks`, `NoopContextHooks` (реализованы в `dimash-context::hooks`) | `dimash.context`, `dimash.guard` |
+| `dimash-history` | Фильтр записи `should_record`, список маскируемых секретов в `env_diff`, лимиты хвостов, шаблон Markdown-отчёта | `HistoryFilter`, `SnapshotPolicy`, `HistoryHooks`, `NoopHistoryHooks` (реализованы в `dimash-history::hooks`) | `dimash.history` |
+| `dimash-line` | Левый/правый/многострочный промпт, цветовая тема подсветки, провайдеры комплишна, кейбиндинги (`emacs`/`vi`) | `PromptProvider`, `CompletionProvider`, `HighlightTheme`, `KeymapHook`, `LineHooks`, `NoopLineHooks` (реализованы в `dimash-line::hooks`) | `dimash.prompt`, `dimash.completion`, `dimash.theme` |
 | `dimash-cli` | Управление загрузкой конфига (`--no-config`), связывание портов и режимов запуска | `wiring` (адаптеры между `dimash-lua` и остальными крейтами) | `dimash.config` |
 
 ---

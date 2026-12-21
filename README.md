@@ -11,6 +11,9 @@ Fast, safe, and predictable command shell written from scratch in Rust for Linux
 - **Block 2 (`dimash-eval`):** completed with `#![forbid(unsafe_code)]`, zero external deps, strict error model (`E0201`–`E0214`), lexical `ScopeStack`, explicit expansion (no word splitting, pure-Rust glob), `AliasTable`, `FunctionTable` + `CallDepthGuard`, mockable `CommandExecutor`, `EvalHooks`, and explicit `/bin/sh` bridge (41 unit tests + 11 integration tests passing).
 - **Block 3 (`dimash-runtime`):** completed with zero external crate deps, isolated `extern "C"` POSIX layer (`sys/`), `PathCache`, RAII `OwnedFd`/`FdRestoreGuard` (`O_CLOEXEC`), zero-alloc post-`fork` `process/`, shared-`pgid` `pipeline/` with `pipefail` and `EPIPE` safety, `job/` (`JobTable`, `TtyGuard`), async-signal-safe `signal/`, `RuntimeHooks`, and 16 `builtin/` commands (41 unit tests + 9 integration tests passing).
 - **Block 4 (`dimash-data`):** completed with `#![forbid(unsafe_code)]`, zero external crate deps, `DataValue`/`TableData` (ordered `Record`, safe `a.b.c` lookup), native RFC 8259 JSON/JSONL codecs (no `serde`/`serde_json`), Unicode-width `to-table` formatter, `predicate/` + `ops/` (`where`, `select`, `sort`, `take`), `DataStream` with buffer limits and `EPIPE`-safe `Value -> Bytes` bridge, and `DataHooks`/`DataOperator`/`TableFormatter` (47 unit tests + 8 integration tests passing).
+- **Block 5 (`dimash-context`):** completed with `#![forbid(unsafe_code)]`, zero external deps (depends only on `dimash-syntax`), error codes `E0501`–`E0508`, project/env/SSH context detection with symlink cycle protection, layered `ContextProfile`, native FIPS 180-4 SHA-256 + fail-safe `TrustStore` (`0600`, atomic writes), static AST `GuardEngine` (`off`/`warn`/`block`, normalized paths, `CmdSubst` recursion cap), and `ContextHooks` (5 unit + 10 integration tests passing).
+- **Block 6 (`dimash-history`):** completed with `#![forbid(unsafe_code)]`, zero external deps (reuses `dimash-data` JSON/JSONL codec), error codes `E0601`–`E0607`, append-only `0600` JSONL store with corrupt-line/UTF-8 recovery and lazy rotation, Unicode-safe search/filters, `IncidentSnapshot` with `env_diff` secret masking and UTF-8-safe `TailRingBuffer`, JSON/Markdown export, and `HistoryHooks` (18 unit + 9 integration tests passing).
+- **Block 7 (`dimash-line`):** completed with zero external deps and minimal isolated `termios`/`winsize` FFI (`// SAFETY:`), error codes `E0701`–`E0706`, RAII `RawModeGuard`, `KeyDecoder` (escape sequences, UTF-8, bracketed paste, `EINTR` retry), `DiffRenderer`, UTF-8/multiline `LineBuffer`, `emacs`/`vi` keymap, real-time `Highlighter` (with `GuardEngine` risk highlighting), timeout-bounded `CompletionEngine`/`PromptEngine`, `search_ui` (Up/Down & `Ctrl-R`), and `LineHooks` (13 unit + 4 integration tests passing).
 
 ## Key Design Principles
 
@@ -30,7 +33,10 @@ dimash/
     ├── dimash-syntax/         # Lexer, AST, parser, diagnostics (#![forbid(unsafe_code)])
     ├── dimash-eval/           # Evaluator, scopes, strict errors, hooks (#![forbid(unsafe_code)])
     ├── dimash-runtime/        # Processes, pipelines, RAII fds, jobs, signals, builtins (0 external deps)
-    └── dimash-data/           # Hybrid Bytes/Value pipelines, operators, JSON/JSONL/table codecs (#![forbid(unsafe_code)])
+    ├── dimash-data/           # Hybrid Bytes/Value pipelines, operators, JSON/JSONL/table codecs (#![forbid(unsafe_code)])
+    ├── dimash-context/        # Context detection, SHA-256 trust allowlist, AST guard (#![forbid(unsafe_code)])
+    ├── dimash-history/        # 0600 JSONL history, search, incident snapshots, secret masking (#![forbid(unsafe_code)])
+    └── dimash-line/           # Line editor, RAII termios, highlight, completion, prompt, Ctrl-R (0 external deps)
 ```
 
 ## Verification Commands

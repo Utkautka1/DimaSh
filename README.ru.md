@@ -11,6 +11,9 @@
 - **Блок 2 (`dimash-eval`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних зависимостей, строгая модель ошибок (`E0201`–`E0214`), лексические области видимости (`ScopeStack`), явное раскрытие (без word splitting, чистый Rust glob), `AliasTable`, `FunctionTable` + `CallDepthGuard`, порт `CommandExecutor` для моков, `EvalHooks` и явный мост к `/bin/sh` (41 unit-тест + 11 интеграционных тестов).
 - **Блок 3 (`dimash-runtime`):** завершён — 0 внешних crate-зависимостей, изолированный `extern "C"` слой `sys/`, `PathCache`, RAII `OwnedFd`/`FdRestoreGuard` (`O_CLOEXEC`), zero-alloc `process/` после `fork`, `pipeline/` в общем `pgid` с `pipefail` и устойчивостью к `EPIPE`, `job/` (`JobTable`, `TtyGuard`), async-signal-safe `signal/`, `RuntimeHooks` и 16 встроенных команд `builtin/` (41 unit-тест + 9 интеграционных тестов).
 - **Блок 4 (`dimash-data`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних crate-зависимостей, `DataValue`/`TableData` (упорядоченный `Record`, безопасный доступ `a.b.c`), нативные RFC 8259 JSON/JSONL кодеки (без `serde`/`serde_json`), табличный рендер `to-table` с шириной Unicode/кириллицы, `predicate/` + `ops/` (`where`, `select`, `sort`, `take`), `DataStream` с лимитами буфера и `EPIPE`-безопасным мостом `Value -> Bytes`, а также `DataHooks`/`DataOperator`/`TableFormatter` (47 unit-тестов + 8 интеграционных тестов).
+- **Блок 5 (`dimash-context`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних crate-зависимостей (только `dimash-syntax`), коды `E0501`–`E0508`, детект контекстов (проект/env/SSH) с защитой от циклов симлинков, слои `ContextProfile`, нативный SHA-256 (FIPS 180-4) + fail-safe `TrustStore` (`0600`, атомарная запись), статический AST-guard (`off`/`warn`/`block`, нормализация путей, лимит глубины `CmdSubst`) и `ContextHooks` (5 unit + 10 интеграционных тестов).
+- **Блок 6 (`dimash-history`):** завершён — `#![forbid(unsafe_code)]`, 0 внешних crate-зависимостей (переиспользует JSON/JSONL-кодек `dimash-data`), коды `E0601`–`E0607`, append-only JSONL-хранилище (`0600`) с восстановлением битых строк/UTF-8 и ленивой ротацией, Unicode-безопасный поиск/фильтры, `IncidentSnapshot` с маскированием секретов в `env_diff` и UTF-8-безопасным `TailRingBuffer`, экспорт JSON/Markdown и `HistoryHooks` (18 unit + 9 интеграционных тестов).
+- **Блок 7 (`dimash-line`):** завершён — 0 внешних crate-зависимостей, минимальный изолированный слой `termios`/`winsize` с `// SAFETY:`, коды `E0701`–`E0706`, RAII `RawModeGuard`, `KeyDecoder` (escape-последовательности, UTF-8, bracketed paste, `EINTR` retry), `DiffRenderer`, UTF-8/многострочный `LineBuffer`, раскладки `emacs`/`vi`, подсветка в реальном времени (включая guard-риски), `CompletionEngine`/`PromptEngine` с жёсткими таймаутами, `search_ui` (Up/Down и `Ctrl-R`) и `LineHooks` (13 unit + 4 интеграционных теста).
 
 ## Ключевые принципы
 
@@ -30,7 +33,10 @@ dimash/
     ├── dimash-syntax/         # Лексер, AST, парсер, диагностика (#![forbid(unsafe_code)])
     ├── dimash-eval/           # Вычислитель, scope, строгие ошибки, хуки (#![forbid(unsafe_code)])
     ├── dimash-runtime/        # Процессы, пайпы, RAII fd, job control, сигналы, builtins (0 внешних crate'ов)
-    └── dimash-data/           # Гибридные пайплайны Bytes/Value, операторы, JSON/JSONL/таблицы (#![forbid(unsafe_code)])
+    ├── dimash-data/           # Гибридные пайплайны Bytes/Value, операторы, JSON/JSONL/таблицы (#![forbid(unsafe_code)])
+    ├── dimash-context/        # Детект контекстов, SHA-256 allowlist, AST-guard (#![forbid(unsafe_code)])
+    ├── dimash-history/        # JSONL-история 0600, поиск, снапшоты инцидентов, маскирование (#![forbid(unsafe_code)])
+    └── dimash-line/           # Line editor, RAII termios, подсветка, комплишн, промпт, Ctrl-R (0 внешних crate'ов)
 ```
 
 ## Локальные проверки

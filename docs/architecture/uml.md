@@ -1,47 +1,47 @@
 # UML проекта `dimash`
 
-Обновлено: 2026-12-21 — добавлена полная диаграмма реализованных крейтов `dimash-syntax`, `dimash-eval`, `dimash-runtime` и `dimash-data`, а также статус планируемых крейтов workspace.
+Обновлено: 2026-12-21 — добавлена полная диаграмма реализованных крейтов `dimash-syntax`, `dimash-eval`, `dimash-runtime`, `dimash-data`, `dimash-context`, `dimash-history` и `dimash-line`, а также статус планируемых крейтов workspace.
 
 ## Компоненты workspace
 
 ```mermaid
 flowchart LR
-    subgraph Implemented["Реализовано (v0.1–v0.5 ядро данных)"]
+    subgraph Implemented["Реализовано (Блоки 0–7)"]
         syntax["dimash-syntax<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         eval["dimash-eval<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
         runtime["dimash-runtime<br/>isolated extern C sys/<br/>0 внешних crate'ов"]
         data["dimash-data<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
+        context["dimash-context<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
+        history["dimash-history<br/>#![forbid(unsafe_code)]<br/>0 внешних crate'ов"]
+        line["dimash-line<br/>isolated termios sys/<br/>0 внешних crate'ов"]
     end
 
-    subgraph Planned["Запланировано (Roadmap v0.1–v0.5)"]
-        context["dimash-context (запланирован)"]
-        history["dimash-history (запланирован)"]
-        line["dimash-line (запланирован)"]
+    subgraph Planned["Запланировано (Блоки 8–9)"]
         lua["dimash-lua (запланирован)"]
         cli["dimash-cli (запланирован)"]
     end
 
     syntax --> eval
     syntax --> context
-    syntax --> data
     syntax --> line
-    syntax --> lua
-    syntax --> cli
+    data --> history
+    context --> line
+    history --> line
 
-    eval -.-> runtime
-    context -.-> runtime
-    data -.-> runtime
-    context -.-> line
-    history -.-> line
-    runtime -.-> lua
+    syntax --> lua
     eval --> lua
-    context -.-> lua
-    data -.-> lua
-    history -.-> lua
-    line -.-> lua
+    context --> lua
+    data --> lua
+    runtime -.-> lua
+    history --> lua
+    line --> lua
     lua -.-> cli
     runtime -.-> cli
     eval --> cli
+    context --> cli
+    data --> cli
+    history --> cli
+    line --> cli
 ```
 
 ## Поток данных внутри `dimash-syntax`
@@ -681,4 +681,182 @@ classDiagram
     DataHooks ..> DataOperator
     DataHooks ..> TableFormatter
     DataHooks ..> BridgeFormat
+```
+
+## Классы и модули `dimash-context`
+
+```mermaid
+classDiagram
+    class ContextErrorCode {
+        <<enum>>
+        E0501–E0508
+    }
+    class ContextProfile {
+        +String id
+        +String name
+        +Option~PathBuf~ root
+        +bool is_prod
+        +Vec~String~ env_tags
+        +GuardMode guard_mode
+        +ProfileSource source
+    }
+    class ContextManager {
+        +resolve(layers) ContextProfile
+        +format_summary(profile) String
+    }
+    class TrustStore {
+        +load(path)$ Result~TrustStore~
+        +allow(path) Result~TrustEntry~
+        +revoke(path) bool
+        +list() Vec~TrustEntry~
+        +check(path) Result~TrustDecision~
+        +save() Result
+    }
+    class GuardMode {
+        <<enum>>
+        Off
+        Warn
+        Block
+    }
+    class GuardFinding {
+        +String rule_id
+        +GuardSeverity severity
+        +String message
+        +Vec~String~ targets
+        +Span span
+    }
+    class GuardEngine {
+        +check_program(program, profile) Vec~GuardFinding~
+        +evaluate(program, profile, prompter) Result
+    }
+    class ConfirmPrompter {
+        <<trait>>
+        +confirm(findings) bool
+    }
+    class ContextHooks {
+        <<trait>>
+    }
+    class NoopContextHooks
+    ContextProfile *-- GuardMode
+    ContextManager ..> ContextProfile
+    GuardEngine ..> GuardFinding
+    GuardEngine ..> ConfirmPrompter
+    ContextHooks <|.. NoopContextHooks
+```
+
+## Классы и модули `dimash-history`
+
+```mermaid
+classDiagram
+    class HistoryErrorCode {
+        <<enum>>
+        E0601–E0607
+    }
+    class HistoryEntry {
+        +u64 id
+        +u64 ts
+        +String cmd
+        +String cwd
+        +i32 exit_code
+        +u64 duration_ms
+        +String context
+        +String host
+        +to_jsonl_line() Result~String~
+        +from_jsonl_line(line)$ Result~HistoryEntry~
+    }
+    class HistoryStore {
+        +append(entry, hooks) Result~bool~
+        +load() Result~LoadReport~
+        +rotate_if_needed() Result
+    }
+    class SearchQuery {
+        +Option~String~ prefix
+        +Option~String~ substring
+        +Option~i32~ exit_code
+        +Option~StatusFilter~ status_filter
+        +Option~String~ context
+        +Option~String~ cwd
+        +Option~usize~ limit
+    }
+    class TailRingBuffer {
+        +push(bytes)
+        +to_utf8_string() String
+    }
+    class IncidentSnapshot {
+        +u64 id
+        +u64 ts
+        +String command
+        +Vec~String~ args
+        +EnvDiff env_diff
+        +String stdout_tail
+        +String stderr_tail
+    }
+    class SnapshotStore {
+        +save_if_allowed(snap, policy) Result~bool~
+        +load_all() Result~SnapshotLoadReport~
+        +rotate() Result
+    }
+    class HistoryHooks {
+        <<trait>>
+    }
+    class NoopHistoryHooks
+    HistoryStore ..> HistoryEntry
+    SnapshotStore ..> IncidentSnapshot
+    HistoryHooks <|.. NoopHistoryHooks
+```
+
+## Классы и модули `dimash-line`
+
+```mermaid
+classDiagram
+    class LineErrorCode {
+        <<enum>>
+        E0701–E0706
+    }
+    class TerminalBackend {
+        <<trait>>
+        +get_termios() Result~RawTermios~
+        +set_raw_mode(orig) Result
+        +restore_termios(orig) Result
+        +winsize() Result~WinSize~
+    }
+    class RawModeGuard {
+        +enter(backend)$ Result~RawModeGuard~
+    }
+    class KeyDecoder {
+        +feed(bytes) Vec~KeyEvent~
+    }
+    class DiffRenderer {
+        +render(prompt, line, cursor) Vec~u8~
+    }
+    class LineBuffer {
+        +insert_char(ch)
+        +insert_paste(text)
+        +is_incomplete() bool
+    }
+    class Keymap {
+        +handle_key(event, mode) EditorAction
+    }
+    class Highlighter {
+        +highlight(input, profile) Vec~HighlightSpan~
+    }
+    class CompletionEngine {
+        +complete(req, timeout) CompletionResult
+    }
+    class PromptEngine {
+        +render(ctx, timeout) PromptResult
+    }
+    class HistoryNavigator {
+        +prev(entries, prefix) Option~String~
+        +next() Option~String~
+    }
+    class IncrementalSearch {
+        +update(entries, query) Vec~HistoryEntry~
+    }
+    class LineHooks {
+        <<trait>>
+    }
+    class NoopLineHooks
+    RawModeGuard --> TerminalBackend
+    LineHooks <|.. NoopLineHooks
 ```

@@ -57,3 +57,34 @@
   - `hooks/`: `BridgeFormat`, `DataOperator`, `TableFormatter`, `DataHooks`, `NoopDataHooks`.
   - Документация `docs/data/dimash-data.md`, обновление `docs/architecture/{overview,uml}.md`, `docs/lua/api.md`, `docs/README.md`.
   - Тесты: 47 unit-тестов и 8 интеграционных тестов (`data_integration`).
+- **Блок 5 — `dimash-context` (`#![forbid(unsafe_code)]`, 0 внешних crate'ов, 0 паник в prod):**
+  - `error/`: коды `E0501`–`E0508`, `ContextErrorKind`, `ContextError`, `ContextResult`.
+  - `detect/`: восходящий поиск маркеров проекта с защитой от циклов симлинков (`canonicalize` + `HashSet`) и лимитом `max_depth`, детект по `DIMASH_ENV`/`KUBECONFIG` и SSH-сессии.
+  - `profile/`: `ContextProfile`, `ProfileSource` (`Global < UserLua < TrustedProject < SessionOverride`), `merge_profiles`, `ContextManager` и `format_context_summary`.
+  - `trust/`: нативный SHA-256 по FIPS 180-4 (`sha256_bytes`, `sha256_hex`), fail-safe `TrustStore` (`allow`/`revoke`/`list`/`check`/`require_trusted`), length-prefixed формат, строгий парсинг, проверка `is_file()` + лимит 16 МиБ, атомарная запись с правами `0600` и RAII-очисткой временного файла.
+  - `guard/`: `GuardMode` (`Off`/`Warn`/`Block`), `ConfirmPrompter`, статический обход всего AST (включая `Pipeline`, `List`, `If`, `For`, `While`, `Match`, `TryCatch`, рекурсивный `CmdSubst` с лимитами глубины `MAX_GUARD_DEPTH = 32` и числа находок `MAX_GUARD_FINDINGS = 256`), нормализация POSIX-путей, правила `guard.mass_delete`, `guard.critical_path`, `guard.dd_device`, `guard.redirect_critical_path` (включая `2>`), `guard.prod_destructive` (включая `/bin/rm` и `mkfs.*`).
+  - `hooks/`: `ContextDetector`, `GuardRule`, `ContextHooks`, `NoopContextHooks`.
+  - Документация `docs/context/dimash-context.md`; тесты: 5 unit + 10 интеграционных тестов (`context_integration`), включая векторы NIST FIPS 180-4 и цикл симлинков.
+- **Блок 6 — `dimash-history` (`#![forbid(unsafe_code)]`, 0 внешних crate'ов, переиспользует JSON/JSONL-кодек `dimash-data`):**
+  - `error/`: коды `E0601`–`E0607`, `HistoryErrorKind`, `HistoryError`, `HistoryResult`.
+  - `model/`: `HistoryEntry`, проверяемое преобразование `u64 -> i64` (`try_to_data_value`), сериализация JSONL через `dimash-data`.
+  - `store/`: append-only JSONL с правами `0600` при создании (`OpenOptionsExt::mode`), `create_new` + `sync_all` + `TempCleanupGuard`, потоковый `load()` с лимитом длины строки `MAX_LINE_BYTES = 1 МиБ`, восстановление после повреждённых строк и битого UTF-8, ленивая ротация по `cached_count`.
+  - `search/`: `StatusFilter`, `SearchQuery`, Unicode-безопасный префиксный/подстрочный поиск и комбинированные фильтры.
+  - `snapshot/`: `IncidentSnapshot`, `EnvDiff` с маскированием секретов (`MASKED_VALUE`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*KEY*` + кастомные паттерны), `TailRingBuffer` с обрезкой строго по границам UTF-8, `SnapshotStore` с лимитом размера файла и ротацией по `max_count`/`max_total_bytes`.
+  - `export/`: экспорт инцидента в pretty JSON и Markdown с однопроходным рендером шаблонов.
+  - `hooks/`: `HistoryFilter`, `SnapshotPolicy`, `HistoryHooks`, `NoopHistoryHooks`.
+  - Документация `docs/history/dimash-history.md`; тесты: 18 unit + 9 интеграционных тестов (`history_integration`).
+- **Блок 7 — `dimash-line` (0 внешних crate'ов, изолированный слой `termios`/`winsize` с `// SAFETY:`):**
+  - `error/`: коды `E0701`–`E0706`, `LineError`, `LineResult`.
+  - `terminal/`: `sys.rs` (изолированный `extern "C"` для `termios`/`ioctl(TIOCGWINSZ)`/`read`/`isatty`), mockable `TerminalBackend`, RAII `RawModeGuard`, `KeyDecoder` (escape-последовательности, Ctrl/Alt, UTF-8, bracketed paste, `EINTR` retry), `DiffRenderer`.
+  - `buffer/`: `LineBuffer` (курсор на границах UTF-8, движение/удаление по словам и строкам, многострочность по `ParseStatus::Incomplete`, безопасный `insert_paste` без автозапуска).
+  - `keymap/`: полная `emacs`-раскладка (`Ctrl-A/E/W/U/K/L/C/D/R`, `Alt-B/F`) и переключаемый `vi`-режим (`Normal`/`Insert`).
+  - `highlight/`: подсветка через `dimash_syntax::tokenize_lossy` + AST-риски `dimash_context::GuardEngine` (`Style::GuardRisk`), настраиваемая `ColorTheme`.
+  - `completion/`: пути, исполняемые файлы, декларативные флаги/подкоманды, `CompletionMenu`, жёсткий таймаут через `mpsc::recv_timeout` с fallback.
+  - `prompt/`: встроенный промпт и `PromptEngine` с жёстким таймаутом и fallback.
+  - `search_ui/`: `HistoryNavigator` (Up/Down) и `IncrementalSearch` (`Ctrl-R` + фильтры `context`/`StatusFilter`).
+  - `hooks/`: `PromptProvider`, `CompletionProvider`, `HighlightTheme`, `KeymapHook`, `LineHooks`, `NoopLineHooks`.
+  - Документация `docs/line/dimash-line.md`; тесты: 13 unit + 4 интеграционных теста (`line_integration`).
+
+### Fixed
+- **`dimash-syntax`:** исправлена реконструкция пробелов внутри `$(...)` (`collect_cmd_subst` теперь ставит пробел только при байтовом зазоре между токенами вместо ошибочной эвристики перед `Minus`) и добавлен `parse_arg_word` для ключевых слов в позиции аргумента команды (например, `dd if=/dev/zero of=/dev/sda`).

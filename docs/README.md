@@ -13,13 +13,13 @@
 | [`architecture/overview.md`](architecture/overview.md) | Архитектура workspace, DAG крейтов, поток данных, линты, CI, рецепты | Готов |
 | [`lua/api.md`](lua/api.md) | Архитектурный контракт полной Lua-кастомизации, trait-хуки, выбор движка | Готов |
 | [`syntax/dimash-syntax.md`](syntax/dimash-syntax.md) | Грамматика (EBNF), токены, AST, правила раскрытия, коды диагностики, рецепты | Готов |
-| [`architecture/uml.md`](architecture/uml.md) | Mermaid UML-диаграмма проекта (`dimash-syntax`, `dimash-eval` + статус будущих крейтов) | Готов |
+| [`architecture/uml.md`](architecture/uml.md) | Mermaid UML-диаграмма проекта (7 реализованных крейтов + статус будущих) | Готов |
 | [`eval/dimash-eval.md`](eval/dimash-eval.md) | Вычислитель, области видимости, строгие ошибки (`E0201`–`E0214`), `CommandExecutor`, рецепты | Готов |
 | [`runtime/dimash-runtime.md`](runtime/dimash-runtime.md) | Процессы, пайпы, редиректы, job control, сигналы, RAII `fd`, builtins, `SAFETY` | Готов |
 | [`data/dimash-data.md`](data/dimash-data.md) | Гибридные пайплайны `Bytes`/`Value`, операторы, нативные JSON/JSONL/таблицы, `DataHooks` | Готов |
-| `context-guard.md` | Контексты, trust/allowlist (SHA-256), статический AST-guard | Запланирован (Этап `v0.4`) |
-| `history.md` | Формат JSONL-истории, поиск, снапшоты «чёрного ящика», маскирование секретов | Запланирован (Этап `v0.3`) |
-| `line.md` | Line editor, raw mode RAII, подсветка, комплишн, промпт, keymap | Запланирован (Этап `v0.3`) |
+| [`context/dimash-context.md`](context/dimash-context.md) | Контексты, trust/allowlist (нативный SHA-256 FIPS 180-4), статический AST-guard (`E0501`–`E0508`) | Готов |
+| [`history/dimash-history.md`](history/dimash-history.md) | JSONL-история (`0600`), поиск, снапшоты «чёрного ящика», маскирование секретов (`E0601`–`E0607`) | Готов |
+| [`line/dimash-line.md`](line/dimash-line.md) | Line editor, raw mode RAII (`termios`), подсветка, комплишн, промпт, `emacs`/`vi` (`E0701`–`E0706`) | Готов |
 | `cli.md` | Флаги запуска (`-c`, `--check`, `--no-config`), режимы и коды возврата | Запланирован (Этап `v0.1`–`v0.5`) |
 
 > **Примечание:** файлы `TODO.md`, `TZ.md`, `AGENTS.md` находятся в корне репозитория и используются как источники требований и правил (см. `.gitignore` — часть из них локальна для разработки).
