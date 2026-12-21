@@ -20,9 +20,7 @@
 | [`context/dimash-context.md`](context/dimash-context.md) | Контексты, trust/allowlist (нативный SHA-256 FIPS 180-4), статический AST-guard (`E0501`–`E0508`) | Готов |
 | [`history/dimash-history.md`](history/dimash-history.md) | JSONL-история (`0600`), поиск, снапшоты «чёрного ящика», маскирование секретов (`E0601`–`E0607`) | Готов |
 | [`line/dimash-line.md`](line/dimash-line.md) | Line editor, raw mode RAII (`termios`), подсветка, комплишн, промпт, `emacs`/`vi` (`E0701`–`E0706`) | Готов |
-| [`cli.md`](cli.md) | Флаги запуска, REPL/команда/скрипт, конфигурация и коды возврата | Реализован (Этап `v0.1`–`v0.5`) |
-
-> **Примечание:** файлы `TODO.md`, `TZ.md`, `AGENTS.md` находятся в корне репозитория и используются как источники требований и правил (см. `.gitignore` — часть из них локальна для разработки).
+| [`cli.md`](cli.md) | Флаги запуска, REPL/команда/скрипт, конфигурация и коды возврата | Готово |
 
 ---
 
