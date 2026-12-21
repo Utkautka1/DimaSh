@@ -128,6 +128,20 @@ fn child_signal_exit_uses_posix_128_plus_signal_mapping() {
 }
 
 #[test]
+fn background_job_is_listed_and_stopped_job_can_be_foregrounded() {
+    let listed = run(&["--no-config", "-c", "sleep 0.2 &; jobs"]);
+    assert!(listed.status.success());
+    assert!(String::from_utf8_lossy(&listed.stdout).contains("Running"));
+
+    let resumed = run(&[
+        "--no-config",
+        "-c",
+        "/bin/sh -c 'kill -STOP $$' || true; fg %1",
+    ]);
+    assert!(resumed.status.success());
+}
+
+#[test]
 fn malformed_utf8_script_returns_io_failure_without_panicking() {
     let home = test_home();
     let script = home.join("invalid-utf8.dsh");

@@ -22,6 +22,8 @@ type ShellEvaluator = Evaluator<ProcessExecutor<RuntimeAdapter, MetaManager>, Ev
 /// Долгоживущая сессия сохраняет переменные, алиасы, хуки и статус между строками.
 pub struct ShellSession {
     evaluator: ShellEvaluator,
+    exit_requested: bool,
+    record_history: bool,
     is_prod: bool,
     context_name: String,
     line_hooks: Option<dimash_lua::api::LuaLineHooks>,
@@ -31,6 +33,9 @@ pub struct ShellSession {
 impl ShellSession {
     /// Собирает окружение, контекст, Lua и runtime один раз на всю сессию.
     pub fn new(no_config: bool) -> Self {
+        if let Err(error) = dimash_runtime::SignalController::new().install_shell_handlers() {
+            eprintln!("dimash: не удалось настроить сигналы shell: {error}");
+        }
         let config = SessionConfig::new(no_config);
         let wiring = SessionWiring::new(&config);
         let is_prod = config.detected.is_prod();
@@ -47,11 +52,18 @@ impl ShellSession {
         let evaluator = build_evaluator(config.env, runtime, meta, hooks, strict, data_hooks);
         Self {
             evaluator,
+            exit_requested: false,
+            record_history: false,
             is_prod,
             context_name,
             line_hooks,
             hint_provider,
         }
+    }
+
+    /// Включает запись команд в `history.jsonl` (используется только в REPL).
+    pub fn set_record_history(&mut self, enabled: bool) {
+        self.record_history = enabled;
     }
 
     /// Разбирает, проверяет guard и исполняет одну программу в текущей сессии.
@@ -161,6 +173,9 @@ impl ShellSession {
         started: std::time::Instant,
         result: &Result<EvalValue, dimash_eval::EvalError>,
     ) {
+        if !self.record_history {
+            return;
+        }
         let status = result
             .as_ref()
             .map_or_else(|error| error.exit_code, |_| self.evaluator.last_exit_code);
@@ -171,11 +186,16 @@ impl ShellSession {
     }
 
     fn success_status(&mut self) -> u8 {
-        self.evaluator
-            .executor
-            .take_exit_status()
-            .map(exit::normalize)
-            .unwrap_or_else(|| exit::normalize(self.evaluator.last_exit_code))
+        if let Some(code) = self.evaluator.executor.take_exit_status() {
+            self.exit_requested = true;
+            return exit::normalize(code);
+        }
+        exit::normalize(self.evaluator.last_exit_code)
+    }
+
+    /// Возвращает и сбрасывает запрос builtin `exit` на завершение REPL.
+    pub fn take_exit_request(&mut self) -> bool {
+        std::mem::take(&mut self.exit_requested)
     }
 
     /// Устанавливает позиционные параметры скрипта в глобальную область.
@@ -198,6 +218,7 @@ fn print_eval_failure(error: &dimash_eval::EvalError, name: &str, source: &str) 
 }
 
 struct SessionConfig {
+    no_config: bool,
     env: std::collections::BTreeMap<String, String>,
     cwd: std::path::PathBuf,
     detected: dimash_context::DetectedContext,
@@ -208,9 +229,17 @@ impl SessionConfig {
     fn new(no_config: bool) -> Self {
         let env = collect_process_env();
         let cwd = std::env::current_dir().unwrap_or_default();
-        let detected = detect_context(&cwd, &env, dimash_context::DEFAULT_PROJECT_MARKERS, 32);
+        // При --no-config не обходим дерево директорий в поисках маркеров проекта.
+        let depth = if no_config { 0 } else { 32 };
+        let markers = if no_config {
+            &[][..]
+        } else {
+            dimash_context::DEFAULT_PROJECT_MARKERS
+        };
+        let detected = detect_context(&cwd, &env, markers, depth);
         let registry = load_config(no_config);
         Self {
+            no_config,
             env,
             cwd,
             detected,
@@ -252,7 +281,7 @@ fn build_session_wiring(
     profile: dimash_context::ContextProfile,
 ) -> SessionWiring {
     let (context_name, rules) = context_profile_parts(&profile, context_hooks.as_ref());
-    let meta = MetaManager::new(profile, rules, config.registry.clone());
+    let meta = MetaManager::new(profile, rules, config.registry.clone(), !config.no_config);
     let runtime = runtime_adapter(config.registry.clone());
     let hooks = eval_adapter(config.registry.clone());
     let (line_hooks, hint_provider) = line_adapters(config.registry.clone());
@@ -504,3 +533,17 @@ fn print_version() -> u8 {
 }
 
 const HELP: &str = "dimash — shell на Rust\n\nИспользование:\n  dimash                 интерактивный режим\n  dimash -c <команда>    выполнить команду\n  dimash <файл.dsh>      выполнить скрипт\n  dimash --check <файл>  проверить синтаксис\n  dimash --check -c <код> проверить строку\n  dimash --no-config     отключить пользовательский конфиг\n  dimash --help          показать справку\n  dimash --version       показать версию\n";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exit_builtin_marks_session_exit_request() {
+        let mut session = ShellSession::new(true);
+        let code = session.execute("exit 5", "<repl>", &mut AlwaysDenyPrompter);
+        assert_eq!(code, 5);
+        assert!(session.take_exit_request());
+        assert!(!session.take_exit_request());
+    }
+}

@@ -20,9 +20,9 @@ use dimash_history::{
 };
 use dimash_lua::api::{HookRegistry, LuaDataHooks, LuaHistoryHooks, LuaHookAdapter};
 use dimash_runtime::{
-    BuiltinContext, BuiltinEnv, BuiltinOutcome, BuiltinRegistry, InMemoryEnv, JobTable, MetaPorts,
-    PathCache, PipelineSpec, PipelineStage, ProcessSpec, Redirect, RedirectKind, RedirectTarget,
-    RuntimeError, RuntimeHooks, run_pipeline, run_process,
+    BuiltinContext, BuiltinEnv, BuiltinOutcome, BuiltinRegistry, InMemoryEnv, JobState, JobTable,
+    MetaPorts, PathCache, PipelineSpec, PipelineStage, ProcessSpec, Redirect, RedirectKind,
+    RedirectTarget, RuntimeError, RuntimeHooks, run_pipeline, run_process, spawn_background,
 };
 use dimash_syntax::Span;
 
@@ -36,6 +36,7 @@ pub struct ProcessExecutor<H, M> {
     aliases: BTreeMap<String, String>,
     state_update: CommandStateUpdate,
     exit_status: Option<i32>,
+    session_exit_status: Option<i32>,
     last_exit_code: i32,
     last_stdout: Vec<u8>,
     last_stderr: Vec<u8>,
@@ -143,20 +144,26 @@ impl MetaManager {
         profile: ContextProfile,
         rules: Vec<Box<dyn GuardRule>>,
         registry: Option<HookRegistry>,
+        load_trust: bool,
     ) -> Self {
         let data = data_dir();
         let mut guard = GuardEngine::new(profile.guard_mode);
         for rule in rules {
             guard.register_rule(rule);
         }
+        let trust_path = trust_store_path();
+        let trust = if load_trust {
+            TrustStore::load(trust_path.clone()).unwrap_or_else(|_| TrustStore::new(trust_path))
+        } else {
+            TrustStore::new(trust_path)
+        };
         Self {
             guard,
             profile,
             history: HistoryStore::new(StoreConfig::new(data.join("history.jsonl"))),
             snapshots: SnapshotStore::new(SnapshotConfig::new(data.join("incidents"))),
             history_hooks: registry.map(LuaHistoryHooks::new),
-            trust: TrustStore::load(trust_store_path())
-                .unwrap_or_else(|_| TrustStore::new(trust_store_path())),
+            trust,
         }
     }
 
@@ -425,6 +432,7 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
             aliases: BTreeMap::new(),
             state_update: CommandStateUpdate::default(),
             exit_status: None,
+            session_exit_status: None,
             last_exit_code: 0,
             last_stdout: Vec::new(),
             last_stderr: Vec::new(),
@@ -438,14 +446,17 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
         self
     }
 
-    /// Возвращает код, переданный builtin `exit`, если shell должен завершиться.
+    /// Возвращает код, переданный builtin `exit`, для текущего блока eval.
     pub fn exit_status(&self) -> Option<i32> {
         self.exit_status
     }
 
     /// Считывает и очищает запрос на выход, чтобы сессия могла продолжить работу.
+    ///
+    /// Хранится отдельно от `exit_status`, потому что `dimash-eval` забирает
+    /// `exit_status` первым, чтобы прервать выполнение текущего блока.
     pub fn take_exit_status(&mut self) -> Option<i32> {
-        self.exit_status.take()
+        self.session_exit_status.take()
     }
 
     fn execute_builtin(
@@ -502,6 +513,7 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
         self.last_stderr.clone_from(&stderr);
         if should_exit {
             self.exit_status = Some(exit_code);
+            self.session_exit_status = Some(exit_code);
         }
         Ok(CommandOutput {
             exit_code,
@@ -693,8 +705,29 @@ impl<H: RuntimeHooks, M: MetaPorts> CommandExecutor for ProcessExecutor<H, M> {
             return Ok(output);
         }
         let process = process_spec(request)?;
+        if request.background {
+            let launch = spawn_background(&process, &mut self.path_cache, &mut self.hooks)
+                .map_err(runtime_error)?;
+            self.jobs.add(
+                launch.pgid,
+                vec![launch.pid],
+                request.name.clone(),
+                true,
+                JobState::Running,
+            );
+            return Ok(CommandOutput::default());
+        }
         let output =
             run_process(&process, &mut self.path_cache, &mut self.hooks).map_err(runtime_error)?;
+        if matches!(output.status, dimash_runtime::ExitStatus::Stopped(_)) {
+            self.jobs.add(
+                output.pgid,
+                vec![output.pid],
+                request.name.clone(),
+                false,
+                JobState::Stopped,
+            );
+        }
         self.last_stdout.clone_from(&output.stdout);
         self.last_stderr.clone_from(&output.stderr);
         if !request.capture_stdout {
@@ -717,8 +750,9 @@ impl<H: RuntimeHooks, M: MetaPorts> CommandExecutor for ProcessExecutor<H, M> {
             .map(pipeline_stage)
             .collect::<Result<Vec<_>, _>>()?;
         let mut spec = PipelineSpec::new(stages);
-        spec.capture_stdout = true;
-        spec.capture_stderr = true;
+        // Последняя стадия наследует терминал, чтобы TTY job control работал как ожидается.
+        spec.capture_stdout = false;
+        spec.capture_stderr = false;
         let result =
             run_pipeline(&spec, &mut self.path_cache, &mut self.hooks).map_err(runtime_error)?;
         self.last_stdout.clone_from(&result.stdout);
@@ -743,9 +777,10 @@ impl<H: RuntimeHooks, M: MetaPorts> CommandExecutor for ProcessExecutor<H, M> {
 fn process_spec(request: &CommandRequest) -> Result<ProcessSpec, EvalError> {
     let mut spec = ProcessSpec::new(&request.name, request.args.clone());
     spec.env = request.env.clone();
+    spec.pgid = Some(0);
     spec.redirects = convert_redirects(&request.redirects)?;
-    spec.capture_stdout = request.capture_stdout;
-    spec.capture_stderr = true;
+    spec.capture_stdout = request.capture_stdout && !request.background;
+    spec.capture_stderr = request.capture_stdout && !request.background;
     Ok(spec)
 }
 

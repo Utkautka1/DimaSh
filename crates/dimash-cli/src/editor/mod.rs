@@ -39,6 +39,7 @@ fn run_stdin(no_config: bool) -> u8 {
 
 fn repl_loop(no_config: bool) -> u8 {
     let mut session = ShellSession::new(no_config);
+    session.set_record_history(true);
     let mut backend = UnixTerminalBackend::stdio();
     let mut raw = match RawModeGuard::enter(&mut backend) {
         Ok(guard) => guard,
@@ -48,28 +49,78 @@ fn repl_loop(no_config: bool) -> u8 {
         }
     };
     let _ = io::stdout().write_all(BRACKETED_PASTE_ENABLE.as_bytes());
-    let result = input_loop(raw.backend_mut(), &mut session);
+    let _ = io::stdout().flush();
+    let result = input_loop(&mut raw, &mut session);
     let _ = io::stdout().write_all(BRACKETED_PASTE_DISABLE.as_bytes());
+    let _ = io::stdout().flush();
     let _ = raw.restore();
     result
 }
 
-fn input_loop(backend: &mut UnixTerminalBackend, session: &mut ShellSession) -> u8 {
+fn input_loop(raw: &mut RawModeGuard<'_, UnixTerminalBackend>, session: &mut ShellSession) -> u8 {
     let mut decoder = KeyDecoder::new();
     let mut keymap = Keymap::new(KeymapMode::Emacs);
     let mut last_status = 0u8;
     loop {
-        let Some(line) = read_line(backend, &mut decoder, &mut keymap, last_status, session) else {
-            return 0;
-        };
-        let Some(line) = line else {
-            continue;
-        };
-        if line.trim().is_empty() {
-            continue;
+        match read_line(
+            raw.backend_mut(),
+            &mut decoder,
+            &mut keymap,
+            last_status,
+            session,
+        ) {
+            None => return finish_eof(),
+            Some(None) => write_raw_bytes(b"^C\r\n"),
+            Some(Some(line)) => match submit_line(raw, session, &line, &mut last_status) {
+                Some(exit_code) => return exit_code,
+                None => continue,
+            },
         }
-        last_status = session.execute(&line, "<repl>", &mut TerminalPrompter(backend));
     }
+}
+
+fn finish_eof() -> u8 {
+    write_raw_bytes(b"\r\n");
+    0
+}
+
+fn submit_line(
+    raw: &mut RawModeGuard<'_, UnixTerminalBackend>,
+    session: &mut ShellSession,
+    line: &str,
+    last_status: &mut u8,
+) -> Option<u8> {
+    write_raw_bytes(b"\r\n");
+    if line.trim().is_empty() {
+        return None;
+    }
+    *last_status = execute_in_cooked_mode(raw, session, line);
+    if session.take_exit_request() {
+        return Some(*last_status);
+    }
+    if let Err(error) = raw.reenter() {
+        eprintln!("dimash: terminal: {error}");
+        return Some(1);
+    }
+    write_raw_bytes(BRACKETED_PASTE_ENABLE.as_bytes());
+    None
+}
+
+/// Временно возвращает терминал в cooked mode на время команды,
+/// чтобы работали `OPOST` (`\n` -> `\r\n`) и сигналы `Ctrl-C`/`Ctrl-Z`.
+fn execute_in_cooked_mode(
+    raw: &mut RawModeGuard<'_, UnixTerminalBackend>,
+    session: &mut ShellSession,
+    line: &str,
+) -> u8 {
+    write_raw_bytes(BRACKETED_PASTE_DISABLE.as_bytes());
+    let _ = raw.restore();
+    session.execute(line, "<repl>", &mut TerminalPrompter(raw.backend_mut()))
+}
+
+fn write_raw_bytes(bytes: &[u8]) {
+    let _ = io::stdout().write_all(bytes);
+    let _ = io::stdout().flush();
 }
 
 fn read_line(
@@ -261,6 +312,8 @@ fn apply_buffer_action(action: EditorAction, buffer: &mut LineBuffer) {
         | EditorAction::DeleteWordLeft) => apply_delete_action(action, buffer),
         action @ (EditorAction::MoveLeft
         | EditorAction::MoveRight
+        | EditorAction::MoveWordLeft
+        | EditorAction::MoveWordRight
         | EditorAction::MoveHome
         | EditorAction::MoveEnd) => apply_cursor_action(action, buffer),
         action @ (EditorAction::KillToStart | EditorAction::KillToEnd) => {
@@ -293,6 +346,12 @@ fn apply_cursor_action(action: EditorAction, buffer: &mut LineBuffer) {
         EditorAction::MoveRight => {
             buffer.move_right();
         }
+        EditorAction::MoveWordLeft => {
+            buffer.move_word_left();
+        }
+        EditorAction::MoveWordRight => {
+            buffer.move_word_right();
+        }
         EditorAction::MoveHome => buffer.move_home(),
         EditorAction::MoveEnd => buffer.move_end(),
         _ => {}
@@ -320,9 +379,29 @@ fn redraw(buffer: &LineBuffer, continuation: bool, status: u8, session: &ShellSe
     } else {
         prompt
     };
-    let text = format!("\r\x1b[2K{prompt}{}", buffer.as_str());
-    let _ = io::stdout().write_all(text.as_bytes());
-    let _ = io::stdout().flush();
+    let frame = format_redraw_frame(&prompt, buffer);
+    write_raw_bytes(frame.as_bytes());
+}
+
+/// Формирует ANSI-кадр строки и возвращает терминальный курсор на позицию буфера.
+fn format_redraw_frame(prompt: &str, buffer: &LineBuffer) -> String {
+    let text = buffer.as_str();
+    let rendered = text.replace('\n', "\r\n");
+    let mut frame = format!("\r\x1b[2K{prompt}{rendered}");
+    let back = cursor_backward_chars(text, buffer.cursor());
+    if back > 0 {
+        frame.push_str(&format!("\x1b[{back}D"));
+    }
+    frame
+}
+
+fn cursor_backward_chars(text: &str, cursor_byte: usize) -> usize {
+    let clamped = cursor_byte.min(text.len());
+    let tail = &text[clamped..];
+    if tail.contains('\n') {
+        return 0;
+    }
+    tail.chars().count()
 }
 
 struct TerminalPrompter<'a>(&'a mut UnixTerminalBackend);
@@ -339,5 +418,39 @@ impl ConfirmPrompter for TerminalPrompter<'_> {
         self.0
             .read_bytes(&mut byte)
             .is_ok_and(|length| length > 0 && matches!(byte[0], b'y' | b'Y'))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redraw_frame_moves_cursor_back_to_buffer_position() {
+        let mut buffer = LineBuffer::from_text("echo hello");
+        assert!(buffer.move_left());
+        assert!(buffer.move_left());
+        let frame = format_redraw_frame("[default] ~> ", &buffer);
+        assert_eq!(frame, "\r\x1b[2K[default] ~> echo hello\x1b[2D");
+    }
+
+    #[test]
+    fn redraw_frame_handles_cyrillic_and_end_cursor() {
+        let mut buffer = LineBuffer::from_text("привет");
+        let end_frame = format_redraw_frame("[default] ~> ", &buffer);
+        assert_eq!(end_frame, "\r\x1b[2K[default] ~> привет");
+
+        buffer.move_home();
+        let home_frame = format_redraw_frame("[default] ~> ", &buffer);
+        assert_eq!(home_frame, "\r\x1b[2K[default] ~> привет\x1b[6D");
+    }
+
+    #[test]
+    fn cursor_actions_support_word_movement() {
+        let mut buffer = LineBuffer::from_text("echo one two");
+        apply_cursor_action(EditorAction::MoveWordLeft, &mut buffer);
+        assert_eq!(buffer.cursor(), 9);
+        apply_cursor_action(EditorAction::MoveWordRight, &mut buffer);
+        assert_eq!(buffer.cursor(), 12);
     }
 }
