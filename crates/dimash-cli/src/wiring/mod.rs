@@ -1,6 +1,7 @@
 //! Композиция evaluator с нативным runtime внешних процессов.
 
 mod data;
+mod pretty;
 
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;
@@ -785,7 +786,7 @@ fn process_spec(
     request: &CommandRequest,
     interactive_colors: bool,
 ) -> Result<ProcessSpec, EvalError> {
-    let (name, args) = resolve_interactive_command(
+    let (name, args, extra_env) = pretty::resolve_interactive_command(
         &request.name,
         &request.args,
         request.capture_stdout,
@@ -793,146 +794,12 @@ fn process_spec(
     );
     let mut spec = ProcessSpec::new(name, args);
     spec.env = request.env.clone();
+    spec.env.extend(extra_env);
     spec.pgid = Some(0);
     spec.redirects = convert_redirects(&request.redirects)?;
     spec.capture_stdout = request.capture_stdout && !request.background;
     spec.capture_stderr = request.capture_stdout && !request.background;
     Ok(spec)
-}
-
-/// Подключает иконки (`eza`/`lsd`) и `--color=auto` для интерактивных `ls`/`grep`/`diff`.
-fn resolve_interactive_command(
-    name: &str,
-    args: &[String],
-    capture_stdout: bool,
-    enabled: bool,
-) -> (String, Vec<String>) {
-    if !enabled || capture_stdout {
-        return (name.to_owned(), args.to_vec());
-    }
-    if name == "ls" {
-        return resolve_interactive_ls(args);
-    }
-    if name == "cat" {
-        return resolve_interactive_cat(args);
-    }
-    if name == "nano" {
-        return resolve_interactive_nano(args);
-    }
-    let args = with_color_flag(name, args);
-    (name.to_owned(), args)
-}
-
-/// Подменяет интерактивный `cat` на `bat` с подсветкой синтаксиса, номерами строк и заголовком.
-fn resolve_interactive_cat(args: &[String]) -> (String, Vec<String>) {
-    let has_flags = args.iter().any(|arg| arg.starts_with('-') && arg != "-");
-    if args.is_empty() || has_flags || !command_in_path("bat") {
-        return ("cat".to_owned(), args.to_vec());
-    }
-    let mut out = vec![
-        "--paging=never".to_owned(),
-        "--style=numbers,changes,header".to_owned(),
-    ];
-    out.extend_from_slice(args);
-    ("bat".to_owned(), out)
-}
-
-fn resolve_interactive_nano(args: &[String]) -> (String, Vec<String>) {
-    let has_rcfile = args
-        .iter()
-        .any(|arg| arg == "--rcfile" || arg.starts_with("--rcfile=") || arg == "-f");
-    if has_rcfile || std::env::var_os("DIMASTER_COLOR_NANO").is_none() {
-        return ("nano".to_owned(), args.to_vec());
-    }
-    let Some(nanorc) = dimaster_nanorc_path() else {
-        return ("nano".to_owned(), args.to_vec());
-    };
-    let mut out = vec!["--rcfile".to_owned(), nanorc.display().to_string()];
-    out.extend_from_slice(args);
-    ("nano".to_owned(), out)
-}
-
-fn dimaster_nanorc_path() -> Option<std::path::PathBuf> {
-    let home = std::env::var_os("HOME").map(std::path::PathBuf::from)?;
-    if home.join(".nanorc").exists() || home.join(".config/nano/nanorc").exists() {
-        return None;
-    }
-    let data = std::env::var_os("XDG_DATA_HOME")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| home.join(".local/share"));
-    let path = data.join("dimaster/shell/nanorc");
-    path.is_file().then_some(path)
-}
-
-fn resolve_interactive_ls(args: &[String]) -> (String, Vec<String>) {
-    let explicit_color = args
-        .iter()
-        .any(|arg| arg == "--color" || arg.starts_with("--color="));
-    if !explicit_color && supports_eza_flags(args) {
-        if command_in_path("eza") {
-            let mut out = vec![
-                "--icons=auto".to_owned(),
-                "--group-directories-first".to_owned(),
-                "--hyperlink".to_owned(),
-            ];
-            out.extend_from_slice(args);
-            return ("eza".to_owned(), out);
-        }
-        if command_in_path("lsd") {
-            let mut out = vec!["--icon=auto".to_owned(), "--group-dirs=first".to_owned()];
-            out.extend_from_slice(args);
-            return ("lsd".to_owned(), out);
-        }
-    }
-    ("ls".to_owned(), with_color_flag("ls", args))
-}
-
-fn supports_eza_flags(args: &[String]) -> bool {
-    args.iter().all(|arg| {
-        if !arg.starts_with('-') || arg == "-" {
-            return true;
-        }
-        matches!(
-            arg.as_str(),
-            "-l" | "-a"
-                | "-A"
-                | "-h"
-                | "-d"
-                | "-1"
-                | "-R"
-                | "-la"
-                | "-al"
-                | "-lh"
-                | "-lah"
-                | "-lha"
-        )
-    })
-}
-
-fn command_in_path(name: &str) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    let Some(path_var) = std::env::var_os("PATH") else {
-        return false;
-    };
-    std::env::split_paths(&path_var).any(|dir| {
-        std::fs::metadata(dir.join(name))
-            .is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
-    })
-}
-
-/// Добавляет `--color=auto` для `ls`/`grep`/`diff`, не ломая явные флаги.
-fn with_color_flag(name: &str, args: &[String]) -> Vec<String> {
-    let supports_color = matches!(name, "ls" | "grep" | "diff");
-    let already_set = args
-        .iter()
-        .any(|arg| arg == "--color" || arg.starts_with("--color="));
-    if !supports_color || already_set {
-        return args.to_vec();
-    }
-    let mut out = Vec::with_capacity(args.len() + 1);
-    out.push("--color=auto".to_owned());
-    out.extend_from_slice(args);
-    out
 }
 
 fn pipeline_stage(request: &CommandRequest) -> Result<PipelineStage, EvalError> {
