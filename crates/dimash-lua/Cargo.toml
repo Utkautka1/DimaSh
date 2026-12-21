@@ -1,0 +1,18 @@
+[package]
+name = "dimash-lua"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+dimash-syntax = { path = "../dimash-syntax" }
+dimash-eval = { path = "../dimash-eval" }
+dimash-runtime = { path = "../dimash-runtime" }
+dimash-data = { path = "../dimash-data" }
+dimash-context = { path = "../dimash-context" }
+dimash-history = { path = "../dimash-history" }
+dimash-line = { path = "../dimash-line" }
+
+[lints]
+workspace = true

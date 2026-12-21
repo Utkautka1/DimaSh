@@ -37,6 +37,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "dimash-lua"
+version = "0.1.0"
+dependencies = [
+ "dimash-context",
+ "dimash-data",
+ "dimash-eval",
+ "dimash-history",
+ "dimash-line",
+ "dimash-runtime",
+ "dimash-syntax",
+]
+
+[[package]]
 name = "dimash-runtime"
 version = "0.1.0"
 
