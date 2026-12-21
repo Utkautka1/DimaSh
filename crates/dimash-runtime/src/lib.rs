@@ -36,5 +36,7 @@ pub use hooks::{ExecContext, NoopRuntimeHooks, PostExecContext, RuntimeHooks};
 pub use job::{Job, JobId, JobState, JobTable, TtyGuard};
 pub use path_cache::PathCache;
 pub use pipeline::{PipelineResult, PipelineSpec, PipelineStage, StageStatus, run_pipeline};
-pub use process::{ExitStatus, ProcessOutput, ProcessSpec, run_process};
+pub use process::{
+    ExitStatus, ProcessLaunch, ProcessOutput, ProcessSpec, run_process, spawn_background,
+};
 pub use signal::{SignalController, SignalFlags};

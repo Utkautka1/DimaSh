@@ -11,6 +11,7 @@ mod tty;
 use std::collections::BTreeMap;
 
 use crate::error::{RuntimeError, RuntimeErrorKind};
+use crate::process::wait_for_pid;
 use crate::signal::SignalController;
 use crate::sys;
 
@@ -201,7 +202,53 @@ impl JobTable {
 
     /// Возобновляет задание на переднем плане (`SIGCONT` группе `-pgid`).
     pub fn resume_fg(&mut self, id: JobId) -> Result<i32, RuntimeError> {
-        self.resume_job(id, false)
+        let (pgid, pids) = self.foreground_job_details(id)?;
+        let mut tty = TtyGuard::acquire(sys::STDIN_FD, current_process_group(), pgid)?;
+        tty.save_termios()?;
+        tty.enable_job_control()?;
+        SignalController::send_group_signal(pgid, sys::SIGCONT)?;
+        self.mark_foreground_running(id)?;
+        let status = wait_job_processes(&pids)?;
+        drop(tty);
+        self.finish_foreground_job(id, status)?;
+        Ok(status.code())
+    }
+
+    fn foreground_job_details(&mut self, id: JobId) -> Result<(i32, Vec<i32>), RuntimeError> {
+        let job = self.active_job_mut(id)?;
+        Ok((job.pgid, job.pids.clone()))
+    }
+
+    fn mark_foreground_running(&mut self, id: JobId) -> Result<(), RuntimeError> {
+        let job = self.active_job_mut(id)?;
+        job.state = JobState::Running;
+        job.background = false;
+        Ok(())
+    }
+
+    fn active_job_mut(&mut self, id: JobId) -> Result<&mut Job, RuntimeError> {
+        let job = self.jobs.get_mut(&id).ok_or_else(|| missing_job(id))?;
+        if job.is_finished() {
+            return Err(RuntimeError::new(
+                RuntimeErrorKind::JobControl,
+                format!("задание %{id} уже завершилось"),
+            ));
+        }
+        Ok(job)
+    }
+
+    fn finish_foreground_job(
+        &mut self,
+        id: JobId,
+        status: crate::process::ExitStatus,
+    ) -> Result<(), RuntimeError> {
+        let job = self.jobs.get_mut(&id).ok_or_else(|| missing_job(id))?;
+        if matches!(status, crate::process::ExitStatus::Stopped(_)) {
+            job.state = JobState::Stopped;
+        } else {
+            self.jobs.remove(&id);
+        }
+        Ok(())
     }
 
     /// Общая логика возобновления задания с отправкой `SIGCONT`.
@@ -221,7 +268,7 @@ impl JobTable {
         SignalController::send_group_signal(job.pgid, sys::SIGCONT)?;
         job.state = JobState::Running;
         job.background = background;
-        Ok(job.pgid)
+        Ok(0)
     }
 
     /// Применяет результат `waitpid` к заданию, содержащему указанный `pid`.
@@ -243,6 +290,29 @@ impl JobTable {
             .find(|job| job.pgid == pid || job.pids.contains(&pid))
             .map(|job| job.id)
     }
+}
+
+fn missing_job(id: JobId) -> RuntimeError {
+    RuntimeError::new(
+        RuntimeErrorKind::JobControl,
+        format!("задание %{id} не найдено"),
+    )
+}
+
+fn wait_job_processes(pids: &[i32]) -> Result<crate::process::ExitStatus, RuntimeError> {
+    let mut last = crate::process::ExitStatus::Exited(0);
+    for pid in pids {
+        last = wait_for_pid(*pid, sys::WUNTRACED)?;
+        if matches!(last, crate::process::ExitStatus::Stopped(_)) {
+            break;
+        }
+    }
+    Ok(last)
+}
+
+fn current_process_group() -> i32 {
+    // SAFETY: getpgrp has no arguments and returns the caller's process group.
+    unsafe { sys::getpgrp() }
 }
 
 /// Декодирует сырой статус `waitpid` в новое состояние [`JobState`].

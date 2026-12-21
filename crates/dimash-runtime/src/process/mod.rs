@@ -16,11 +16,12 @@ use std::time::{Duration, Instant};
 use crate::error::{RuntimeError, RuntimeErrorKind};
 use crate::fd::{OwnedFd, set_nonblocking};
 use crate::hooks::{ExecContext, PostExecContext, RuntimeHooks};
+use crate::job::TtyGuard;
 use crate::path_cache::PathCache;
 use crate::sys;
 
 pub use exec::{OpenedRedirect, PreparedExec, preopen_redirects};
-pub use spec::{DEFAULT_MAX_CAPTURE_BYTES, ExitStatus, ProcessOutput, ProcessSpec};
+pub use spec::{DEFAULT_MAX_CAPTURE_BYTES, ExitStatus, ProcessLaunch, ProcessOutput, ProcessSpec};
 
 /// Размер временного буфера чтения из pipe.
 const READ_CHUNK_SIZE: usize = 4096;
@@ -87,11 +88,15 @@ pub fn run_process(
     drop(out_w);
     drop(err_w);
     drop(redirects);
-
-    let (stdout, stderr) = drain_pipe_pair(out_r, err_r, spec.max_capture_bytes)?;
-    let status = wait_for_pid(pid, 0)?;
-    let duration_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
     let pgid = spec.pgid.map_or(pid, |g| if g == 0 { pid } else { g });
+    let tty = if spec.pgid.is_some() {
+        Some(foreground_guard(pgid)?)
+    } else {
+        None
+    };
+    let (stdout, stderr, status) = drain_process(pid, out_r, err_r, spec.max_capture_bytes)?;
+    drop(tty);
+    let duration_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
     hooks.postexec(&PostExecContext {
         name: &spec.program,
         args: &spec.args,
@@ -106,6 +111,131 @@ pub fn run_process(
         stderr,
         duration_ms,
     })
+}
+
+fn drain_process(
+    pid: i32,
+    stdout_fd: Option<OwnedFd>,
+    stderr_fd: Option<OwnedFd>,
+    max_bytes: usize,
+) -> Result<(Vec<u8>, Vec<u8>, ExitStatus), RuntimeError> {
+    if stdout_fd.is_none() && stderr_fd.is_none() {
+        let status = wait_for_pid_untraced(pid)?;
+        return Ok((Vec::new(), Vec::new(), status));
+    }
+    drain_process_with_pipes(pid, stdout_fd, stderr_fd, max_bytes)
+}
+
+fn drain_process_with_pipes(
+    pid: i32,
+    stdout_fd: Option<OwnedFd>,
+    stderr_fd: Option<OwnedFd>,
+    max_bytes: usize,
+) -> Result<(Vec<u8>, Vec<u8>, ExitStatus), RuntimeError> {
+    let mut out = PipeReader::new(stdout_fd, max_bytes)?;
+    let mut err = PipeReader::new(stderr_fd, max_bytes)?;
+    let mut status = None;
+    let mut idle_spins = 0u8;
+    loop {
+        let progressed = out.step()? | err.step()?;
+        if status.is_none() {
+            status = try_wait_process(pid)?;
+        }
+        if let Some(done) = finished_status(status, &out, &err) {
+            return Ok((out.buf, err.buf, done));
+        }
+        pause_after_poll(progressed, &mut idle_spins);
+    }
+}
+
+fn finished_status(
+    status: Option<ExitStatus>,
+    out: &PipeReader,
+    err: &PipeReader,
+) -> Option<ExitStatus> {
+    let st = status?;
+    if matches!(st, ExitStatus::Stopped(_)) || (!out.is_open() && !err.is_open()) {
+        return Some(st);
+    }
+    None
+}
+
+fn pause_after_poll(progressed: bool, idle_spins: &mut u8) {
+    if progressed {
+        *idle_spins = 0;
+        return;
+    }
+    if *idle_spins < 8 {
+        *idle_spins += 1;
+        thread::yield_now();
+    } else {
+        thread::sleep(Duration::from_micros(50));
+    }
+}
+
+fn wait_for_pid_untraced(pid: i32) -> Result<ExitStatus, RuntimeError> {
+    wait_for_pid(pid, sys::WUNTRACED)
+}
+
+fn try_wait_process(pid: i32) -> Result<Option<ExitStatus>, RuntimeError> {
+    loop {
+        let mut raw = 0;
+        // SAFETY: raw is a writable local status word for waitpid.
+        let rc = unsafe { sys::waitpid(pid, &mut raw, sys::WNOHANG | sys::WUNTRACED) };
+        if rc > 0 {
+            return Ok(Some(ExitStatus::from_raw(raw)));
+        }
+        if rc == 0 {
+            return Ok(None);
+        }
+        let error = sys::last_errno();
+        if error != sys::EINTR {
+            return Err(RuntimeError::from_errno(
+                RuntimeErrorKind::ProcessError,
+                "waitpid",
+                error,
+            ));
+        }
+    }
+}
+
+fn foreground_guard(pgid: i32) -> Result<TtyGuard, RuntimeError> {
+    let mut guard = TtyGuard::acquire(sys::STDIN_FD, current_process_group(), pgid)?;
+    guard.save_termios()?;
+    guard.enable_job_control()?;
+    Ok(guard)
+}
+
+fn current_process_group() -> i32 {
+    // SAFETY: getpgrp has no arguments and returns the caller's process group.
+    unsafe { sys::getpgrp() }
+}
+
+/// Создаёт отдельную фоновую process group и сразу возвращает управление shell.
+pub fn spawn_background(
+    spec: &ProcessSpec,
+    path_cache: &mut PathCache,
+    hooks: &mut dyn RuntimeHooks,
+) -> Result<ProcessLaunch, RuntimeError> {
+    let cwd = spec.cwd.clone().unwrap_or_else(current_dir_lossy);
+    hooks.preexec(&ExecContext {
+        name: &spec.program,
+        args: &spec.args,
+        cwd: &cwd,
+        env: &spec.env,
+        background: true,
+    })?;
+    let resolved = path_cache.resolve(&spec.program, &lookup_path_var(&spec.env))?;
+    let prep = PreparedExec::build(
+        &resolved,
+        &spec.program,
+        &spec.args,
+        &spec.env,
+        spec.cwd.as_deref(),
+    )?;
+    let redirects = preopen_redirects(&spec.redirects)?;
+    let pid = prep.spawn(Some(0), None, None, None, &redirects)?;
+    Ok(ProcessLaunch { pid, pgid: pid })
 }
 
 /// Читает одновременно из пары pipe-дескрипторов без дедлока и с ограничением памяти.

@@ -15,6 +15,7 @@ use std::time::Instant;
 use crate::error::{RuntimeError, RuntimeErrorKind};
 use crate::fd::{OwnedFd, Redirect};
 use crate::hooks::{ExecContext, PostExecContext, RuntimeHooks};
+use crate::job::TtyGuard;
 use crate::path_cache::PathCache;
 use crate::process::{
     DEFAULT_MAX_CAPTURE_BYTES, ExitStatus, PreparedExec, drain_pipe_pair, preopen_redirects,
@@ -118,8 +119,12 @@ pub fn run_pipeline(
     let start = Instant::now();
     let (err_r, err_w) = make_opt_pipe(spec.capture_stderr)?;
     let (pids, pgid, last_out_r) = spawn_all_stages(spec, path_cache, hooks, err_w)?;
+    let mut tty = TtyGuard::acquire(0, current_process_group(), pgid)?;
+    tty.save_termios()?;
+    tty.enable_job_control()?;
     let (stdout, stderr) = drain_pipe_pair(last_out_r, err_r, spec.max_capture_bytes)?;
     let statuses = wait_all_stages(&pids)?;
+    drop(tty);
     let exit_code = aggregate_exit_code(&statuses, spec.pipefail);
     let duration_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
     notify_postexec(hooks, spec, &statuses, duration_ms);
@@ -229,10 +234,15 @@ fn make_opt_pipe(enabled: bool) -> Result<(Option<OwnedFd>, Option<OwnedFd>), Ru
 fn wait_all_stages(pids: &[i32]) -> Result<Vec<StageStatus>, RuntimeError> {
     let mut results = Vec::with_capacity(pids.len());
     for &pid in pids {
-        let status = wait_for_pid(pid, 0)?;
+        let status = wait_for_pid(pid, crate::sys::WUNTRACED)?;
         results.push(StageStatus { pid, status });
     }
     Ok(results)
+}
+
+fn current_process_group() -> i32 {
+    // SAFETY: getpgrp has no arguments and returns the caller's process group.
+    unsafe { crate::sys::getpgrp() }
 }
 
 fn aggregate_exit_code(statuses: &[StageStatus], pipefail: bool) -> i32 {

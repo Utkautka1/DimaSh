@@ -97,6 +97,12 @@ pub const WCONTINUED: c_int = 8;
 
 /// Применить настройки `termios` немедленно.
 pub const TCSANOW: c_int = 0;
+/// Флаг `termios.c_lflag`: канонический построчный ввод.
+pub const ICANON: u32 = 0x0002;
+/// Флаг `termios.c_lflag`: эхо ввода в терминале.
+pub const ECHO: u32 = 0x0008;
+/// Флаг `termios.c_lflag`: генерация сигналов на управляющих клавишах.
+pub const ISIG: u32 = 0x0001;
 /// `ioctl`-запрос размера окна терминала.
 pub const TIOCGWINSZ: c_ulong = 0x5413;
 

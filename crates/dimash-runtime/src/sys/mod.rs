@@ -51,6 +51,8 @@ unsafe extern "C" {
     pub fn chdir(path: *const c_char) -> c_int;
     /// Возвращает PID текущего процесса.
     pub fn getpid() -> c_int;
+    /// Возвращает идентификатор группы процессов текущего процесса.
+    pub fn getpgrp() -> c_int;
     /// Устанавливает идентификатор группы процессов (`pgid`).
     pub fn setpgid(pid: c_int, pgid: c_int) -> c_int;
     /// Проверяет, относится ли дескриптор к терминалу.

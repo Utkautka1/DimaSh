@@ -14,9 +14,10 @@ static PROC_LOCK: Mutex<()> = Mutex::new(());
 
 use dimash_runtime::builtin::{InMemoryEnv, NoopMetaPorts};
 use dimash_runtime::{
-    BuiltinContext, BuiltinOutcome, BuiltinRegistry, ExitStatus, JobTable, NoopRuntimeHooks,
-    PathCache, PipelineSpec, PipelineStage, ProcessSpec, Redirect, RedirectKind, RedirectTarget,
-    RuntimeErrorKind, SignalController, SignalFlags, count_open_fds, run_pipeline, run_process,
+    BuiltinContext, BuiltinOutcome, BuiltinRegistry, ExitStatus, JobState, JobTable,
+    NoopRuntimeHooks, PathCache, PipelineSpec, PipelineStage, ProcessSpec, Redirect, RedirectKind,
+    RedirectTarget, RuntimeErrorKind, SignalController, SignalFlags, count_open_fds, run_pipeline,
+    run_process,
 };
 
 fn unique_tmp_path(name: &str) -> PathBuf {
@@ -30,6 +31,27 @@ fn unique_tmp_path(name: &str) -> PathBuf {
 fn os_path_env() -> Vec<(String, String)> {
     let path = std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".to_owned());
     vec![("PATH".to_owned(), path)]
+}
+
+#[test]
+fn stopped_process_can_be_resumed_in_foreground() {
+    let _lock = PROC_LOCK.lock().unwrap();
+    let mut spec = ProcessSpec::new("/bin/sh", vec!["-c".into(), "kill -STOP $$".into()]);
+    spec.pgid = Some(0);
+    let output = run_process(&spec, &mut PathCache::new(), &mut NoopRuntimeHooks)
+        .unwrap_or_else(|error| panic!("run stopped process: {error}"));
+    assert!(matches!(output.status, ExitStatus::Stopped(_)));
+
+    let mut jobs = JobTable::new();
+    let id = jobs.add(
+        output.pgid,
+        vec![output.pid],
+        "stop-test",
+        false,
+        JobState::Stopped,
+    );
+    assert_eq!(jobs.resume_fg(id).ok(), Some(0));
+    assert!(jobs.get(id).is_none());
 }
 
 #[test]

@@ -99,3 +99,12 @@ pub struct ProcessOutput {
     /// Длительность выполнения в миллисекундах.
     pub duration_ms: u64,
 }
+
+/// PID и process group процесса, запущенного без синхронного ожидания.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProcessLaunch {
+    /// PID созданного дочернего процесса.
+    pub pid: i32,
+    /// Группа процессов, используемая `jobs`, `fg` и `bg`.
+    pub pgid: i32,
+}

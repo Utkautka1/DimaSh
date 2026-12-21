@@ -9,6 +9,7 @@ pub(crate) fn cmd_jobs(
     _args: &[String],
     ctx: &mut BuiltinContext<'_>,
 ) -> Result<BuiltinOutcome, RuntimeError> {
+    ctx.jobs.reap_background();
     for job in ctx.jobs.list() {
         writeln!(ctx.stdout, "{}", job.format_line())?;
     }
