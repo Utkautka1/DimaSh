@@ -85,3 +85,16 @@ flowchart LR
 - **Переопределить клавиши**: реализуйте `KeymapHook::map_key`, возвращая `Some(EditorAction::...)`.
 - **Добавить правила автодополнения флагов**: передайте список `CompletionRule` в `CompletionEngine::new`.
 - **Подключить кастомный промпт**: реализуйте `PromptProvider` и передайте в `PromptEngine::render`.
+
+## Бенчмарк p95 подсветки и перерисовки
+
+Интеграционный бенчмарк [`bench_render_highlight.rs`](../../crates/dimash-line/tests/bench_render_highlight.rs) измеряет полный кадр интерактивного ввода: `Highlighter::highlight` (с проверкой `GuardEngine`) → `Highlighter::render_ansi` → `DiffRenderer::render_diff` на 1000 итерациях (кириллица, пайпы, кавычки, `dd if=/dev/zero of=/dev/sda`, `echo $(rm -rf /)`).
+
+```bash
+cargo test --release -p dimash-line --test bench_render_highlight -- --nocapture
+```
+
+| Профиль | `min` | `p50` | `p95` | `p99` | `max` | Бюджет NFR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `debug` | `18.9 мкс` | `24.1 мкс` | **`29.4 мкс`** | `37.9 мкс` | `73.0 мкс` | ≤ `2000 мкс` |
+| `release` | `2.0 мкс` | `2.4 мкс` | **`3.4 мкс`** | `4.5 мкс` | `36.4 мкс` | ≤ `2000 мкс` |

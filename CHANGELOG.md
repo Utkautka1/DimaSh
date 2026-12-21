@@ -84,7 +84,7 @@
   - `prompt/`: встроенный промпт и `PromptEngine` с жёстким таймаутом и fallback.
   - `search_ui/`: `HistoryNavigator` (Up/Down) и `IncrementalSearch` (`Ctrl-R` + фильтры `context`/`StatusFilter`).
   - `hooks/`: `PromptProvider`, `CompletionProvider`, `HighlightTheme`, `KeymapHook`, `LineHooks`, `NoopLineHooks`.
-  - Документация `docs/line/dimash-line.md`; тесты: 13 unit + 4 интеграционных теста (`line_integration`).
+  - Документация `docs/line/dimash-line.md`; тесты: 13 unit + 4 интеграционных теста (`line_integration`) + бенчмарк `bench_render_highlight` (1000 итераций `highlight` + `GuardEngine` + `DiffRenderer`: `p95 = 29.4 мкс` в debug и `p95 = 3.4 мкс` в release, при бюджете ≤ 2 мс).
 
 ### Fixed
 - **`dimash-syntax`:** исправлена реконструкция пробелов внутри `$(...)` (`collect_cmd_subst` теперь ставит пробел только при байтовом зазоре между токенами вместо ошибочной эвристики перед `Minus`) и добавлен `parse_arg_word` для ключевых слов в позиции аргумента команды (например, `dd if=/dev/zero of=/dev/sda`).
