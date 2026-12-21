@@ -1,6 +1,6 @@
 # Синтаксический крейт `dimash-syntax`
 
-Документ описывает **реально реализованный** крейт [`crates/dimash-syntax`](../crates/dimash-syntax) — полный конвейер от исходного текста команды или скрипта до строго типизированного AST и человекочитаемой диагностики с позициями `line:col`.
+Документ описывает **реально реализованный** крейт [`crates/dimash-syntax`](../../crates/dimash-syntax) — полный конвейер от исходного текста команды или скрипта до строго типизированного AST и человекочитаемой диагностики с позициями `line:col`.
 
 Документ предназначен как для разработчиков, так и для ИИ-агентов: каждое имя типа, метода, константы, кода ошибки и пути файла сверено с текущим исходным кодом.
 
@@ -13,7 +13,7 @@
 | Характеристика | Значение |
 | --- | --- |
 | **Зависимости** | **0** внешних crate'ов (только Rust `std`) |
-| **Политика `unsafe`** | `#![forbid(unsafe_code)]` в [`src/lib.rs`](../crates/dimash-syntax/src/lib.rs) |
+| **Политика `unsafe`** | `#![forbid(unsafe_code)]` в [`src/lib.rs`](../../crates/dimash-syntax/src/lib.rs) |
 | **Политика паник** | **0** `unwrap()` / `expect()` / `panic!()` / `unimplemented!()` / `dbg!()` (workspace lints `deny`) |
 | **Rust edition / MSRV** | `edition = "2024"`, `rust-version = "1.85"` |
 | **Глубина рекурсии** | Явный лимит `MAX_PARSE_DEPTH = 64` |
@@ -112,7 +112,7 @@ crates/dimash-syntax/
 
 ### 3.1. `span` — позиции и карта исходников
 
-Файл: [`src/span/mod.rs`](../crates/dimash-syntax/src/span/mod.rs).
+Файл: [`src/span/mod.rs`](../../crates/dimash-syntax/src/span/mod.rs).
 
 Хранит **байтовые** полуоткрытые диапазоны `[start, end)`, чтобы:
 - срезы `&source[span.start..span.end]` работали за `O(1)`;
@@ -131,7 +131,7 @@ crates/dimash-syntax/
 
 ### 3.2. `token` — лексическая модель
 
-Файл: [`src/token/mod.rs`](../crates/dimash-syntax/src/token/mod.rs).
+Файл: [`src/token/mod.rs`](../../crates/dimash-syntax/src/token/mod.rs).
 
 Токены сохраняют форму кавычек и структуру интерполяции, чтобы парсер и будущая подсветка в `dimash-line` различали `'a b'`, `"a $b"`, `r'...'` и обычные слова.
 
@@ -159,7 +159,7 @@ crates/dimash-syntax/
 
 ### 3.3. `lexer` — потоковый лексер
 
-Файлы: [`mod.rs`](../crates/dimash-syntax/src/lexer/mod.rs), [`cursor.rs`](../crates/dimash-syntax/src/lexer/cursor.rs), [`strings.rs`](../crates/dimash-syntax/src/lexer/strings.rs), [`word.rs`](../crates/dimash-syntax/src/lexer/word.rs).
+Файлы: [`mod.rs`](../../crates/dimash-syntax/src/lexer/mod.rs), [`cursor.rs`](../../crates/dimash-syntax/src/lexer/cursor.rs), [`strings.rs`](../../crates/dimash-syntax/src/lexer/strings.rs), [`word.rs`](../../crates/dimash-syntax/src/lexer/word.rs).
 
 #### Режимы `LexerMode`
 
@@ -198,7 +198,7 @@ crates/dimash-syntax/
 
 ### 3.4. `ast` — типизированное дерево
 
-Файлы: [`mod.rs`](../crates/dimash-syntax/src/ast/mod.rs), [`word.rs`](../crates/dimash-syntax/src/ast/word.rs), [`stmt.rs`](../crates/dimash-syntax/src/ast/stmt.rs), [`expr.rs`](../crates/dimash-syntax/src/ast/expr.rs).
+Файлы: [`mod.rs`](../../crates/dimash-syntax/src/ast/mod.rs), [`word.rs`](../../crates/dimash-syntax/src/ast/word.rs), [`stmt.rs`](../../crates/dimash-syntax/src/ast/stmt.rs), [`expr.rs`](../../crates/dimash-syntax/src/ast/expr.rs).
 
 #### Защита от неявного word splitting и неожиданного globbing
 
@@ -244,7 +244,7 @@ crates/dimash-syntax/
 
 ### 3.5. `parser` — рекурсивный спуск + Pratt
 
-Файлы: [`mod.rs`](../crates/dimash-syntax/src/parser/mod.rs), [`stmt.rs`](../crates/dimash-syntax/src/parser/stmt.rs), [`pipeline.rs`](../crates/dimash-syntax/src/parser/pipeline.rs), [`command.rs`](../crates/dimash-syntax/src/parser/command.rs), [`word.rs`](../crates/dimash-syntax/src/parser/word.rs), [`expr.rs`](../crates/dimash-syntax/src/parser/expr.rs).
+Файлы: [`mod.rs`](../../crates/dimash-syntax/src/parser/mod.rs), [`stmt.rs`](../../crates/dimash-syntax/src/parser/stmt.rs), [`pipeline.rs`](../../crates/dimash-syntax/src/parser/pipeline.rs), [`command.rs`](../../crates/dimash-syntax/src/parser/command.rs), [`word.rs`](../../crates/dimash-syntax/src/parser/word.rs), [`expr.rs`](../../crates/dimash-syntax/src/parser/expr.rs).
 
 #### EBNF-грамматика (фактически принимаемая парсером)
 
@@ -323,7 +323,7 @@ PrimaryExpr   ::= 'true' | 'false' | 'null' | INT | FLOAT | STR | VAR | IDENT
 
 ### 3.6. `diagnostics` — коды, форматирование и `HintProvider`
 
-Файлы: [`mod.rs`](../crates/dimash-syntax/src/diagnostics/mod.rs), [`codes.rs`](../crates/dimash-syntax/src/diagnostics/codes.rs), [`format.rs`](../crates/dimash-syntax/src/diagnostics/format.rs).
+Файлы: [`mod.rs`](../../crates/dimash-syntax/src/diagnostics/mod.rs), [`codes.rs`](../../crates/dimash-syntax/src/diagnostics/codes.rs), [`format.rs`](../../crates/dimash-syntax/src/diagnostics/format.rs).
 
 #### Таблица кодов диагностики `DiagnosticCode`
 
@@ -425,40 +425,40 @@ Stmt::Let(LetStmt {
 
 ### 5.1. Как добавить новое ключевое слово
 
-1. Добавить вариант в `enum TokenKind` в [`src/token/mod.rs`](../crates/dimash-syntax/src/token/mod.rs) с `///` doc-комментарием.
+1. Добавить вариант в `enum TokenKind` в [`src/token/mod.rs`](../../crates/dimash-syntax/src/token/mod.rs) с `///` doc-комментарием.
 2. Добавить ветку в `TokenKind::keyword_from_str`.
-3. Если ключевое слово начинает инструкцию — добавить ветку в `Parser::parse_single_stmt` в [`src/parser/stmt.rs`](../crates/dimash-syntax/src/parser/stmt.rs).
+3. Если ключевое слово начинает инструкцию — добавить ветку в `Parser::parse_single_stmt` в [`src/parser/stmt.rs`](../../crates/dimash-syntax/src/parser/stmt.rs).
 4. Если ключевое слово участвует в выражениях или склеиваемых словах — обновить `src/parser/expr.rs` и/или `word_fragment_kind` + `token_as_word_text` в `src/parser/word.rs`.
 5. Добавить проверки в `token/mod.rs::tests`, `lexer/tests.rs` (`lexes_keywords_and_words`) и `parser/tests.rs`.
-6. Обновить список ключевых слов в этом документе (`docs/syntax.md`).
+6. Обновить список ключевых слов в этом документе (`docs/syntax/dimash-syntax.md`).
 
 ### 5.2. Как добавить новый оператор или редирект
 
-1. Добавить вариант в `TokenKind` ([`src/token/mod.rs`](../crates/dimash-syntax/src/token/mod.rs)).
-2. В [`src/lexer/mod.rs`](../crates/dimash-syntax/src/lexer/mod.rs):
+1. Добавить вариант в `TokenKind` ([`src/token/mod.rs`](../../crates/dimash-syntax/src/token/mod.rs)).
+2. В [`src/lexer/mod.rs`](../../crates/dimash-syntax/src/lexer/mod.rs):
    - для многосимвольного оператора добавить `(op, TokenKind::...)` в массив `MULTI` **строго перед** более короткими префиксами;
-   - для односимвольного — добавить в `match_single_operator` и при необходимости в `is_word_stop` ([`src/lexer/word.rs`](../crates/dimash-syntax/src/lexer/word.rs)).
+   - для односимвольного — добавить в `match_single_operator` и при необходимости в `is_word_stop` ([`src/lexer/word.rs`](../../crates/dimash-syntax/src/lexer/word.rs)).
 3. Для **редиректа**:
-   - добавить вариант в `RedirectKind` ([`src/ast/word.rs`](../crates/dimash-syntax/src/ast/word.rs));
-   - добавить отображение в `redirect_kind_of` ([`src/parser/command.rs`](../crates/dimash-syntax/src/parser/command.rs)) и, если цель — не путь (как `2>&1`), обработать её в `parse_redirect`.
+   - добавить вариант в `RedirectKind` ([`src/ast/word.rs`](../../crates/dimash-syntax/src/ast/word.rs));
+   - добавить отображение в `redirect_kind_of` ([`src/parser/command.rs`](../../crates/dimash-syntax/src/parser/command.rs)) и, если цель — не путь (как `2>&1`), обработать её в `parse_redirect`.
 4. Для **бинарного оператора выражения**:
-   - добавить вариант в `BinaryOp` ([`src/ast/expr.rs`](../crates/dimash-syntax/src/ast/expr.rs));
-   - добавить `(op, prec)` в `peek_binary_op` ([`src/parser/expr.rs`](../crates/dimash-syntax/src/parser/expr.rs)).
+   - добавить вариант в `BinaryOp` ([`src/ast/expr.rs`](../../crates/dimash-syntax/src/ast/expr.rs));
+   - добавить `(op, prec)` в `peek_binary_op` ([`src/parser/expr.rs`](../../crates/dimash-syntax/src/parser/expr.rs)).
 5. Обновить `lexes_multi_char_operators` / `lexes_single_operators_and_brackets` и добавить тест парсера (включая негативный кейс для редиректа без цели → `E0105`).
-6. Обновить таблицы в `docs/syntax.md`.
+6. Обновить таблицы в `docs/syntax/dimash-syntax.md`.
 
 ### 5.3. Как добавить новую конструкцию `Stmt` или `Expr`
 
-1. Описать структуру/вариант в [`src/ast/stmt.rs`](../crates/dimash-syntax/src/ast/stmt.rs) (или `expr.rs`), реализовать `.span()` и добавить реэкспорт в `src/ast/mod.rs` и `src/lib.rs`.
+1. Описать структуру/вариант в [`src/ast/stmt.rs`](../../crates/dimash-syntax/src/ast/stmt.rs) (или `expr.rs`), реализовать `.span()` и добавить реэкспорт в `src/ast/mod.rs` и `src/lib.rs`.
 2. Реализовать разбор в `src/parser/stmt.rs` (или `expr.rs`), декомпозируя логику на функции ≤ 25 строк.
 3. Если конструкция может быть вложенной — обязательно обернуть внутренний вызов в `enter_depth(span)` / `leave_depth()` (гарантия соблюдения `MAX_PARSE_DEPTH = 64`).
 4. Если конструкция заканчивается закрывающей скобкой/блоком — использовать `expect_token` / `finish_block_close`, чтобы корректно выставлять `ParseStatus::Incomplete`.
 5. Добавить тесты в `ast/tests.rs`, `parser/tests.rs` и `tests/syntax_integration.rs` (включая незакрытый ввод и превышение глубины).
-6. Обновить `docs/syntax.md` и `docs/UML.md`.
+6. Обновить `docs/syntax/dimash-syntax.md` и `docs/architecture/uml.md`.
 
 ### 5.4. Как добавить новый код диагностики `E01xx`
 
-1. Добавить вариант в `enum DiagnosticCode` ([`src/diagnostics/codes.rs`](../crates/dimash-syntax/src/diagnostics/codes.rs)) с `///` doc-комментарием.
+1. Добавить вариант в `enum DiagnosticCode` ([`src/diagnostics/codes.rs`](../../crates/dimash-syntax/src/diagnostics/codes.rs)) с `///` doc-комментарием.
 2. Задать следующий стабильный строковый код в `as_str()` (например, `"E0110"`) и встроенную подсказку в `default_hint()`. Существующие коды `E0101`–`E0109` **не переименовывать**.
 3. Эмитить ошибку через `self.emit_error(...)` (жёсткая ошибка) или `self.emit_incomplete(...)` (незавершённый ввод).
 4. Добавить тест в `diagnostics/tests.rs` и/или `tests/syntax_integration.rs`.
@@ -489,7 +489,7 @@ let res = parse_source(src.text());
 let rendered = format_diagnostic(&src, &res.diagnostics[0], Some(&CustomHints));
 ```
 
-При подключении `dimash-lua` реализация `LuaHintProvider` живёт в `dimash-lua`, оборачивает вызов Lua-таблицы в таймаут и возвращает `None` при ошибке скрипта, чтобы никогда не скрывать исходную ошибку парсера (см. [`lua-api.md`](lua-api.md)).
+При подключении `dimash-lua` реализация `LuaHintProvider` живёт в `dimash-lua`, оборачивает вызов Lua-таблицы в таймаут и возвращает `None` при ошибке скрипта, чтобы никогда не скрывать исходную ошибку парсера (см. [`../lua/api.md`](../lua/api.md)).
 
 ---
 

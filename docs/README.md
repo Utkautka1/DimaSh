@@ -10,10 +10,10 @@
 | Файл | Назначение | Статус |
 | --- | --- | --- |
 | [`README.md`](README.md) | Карта документации, быстрый старт, золотые правила, чек-листы изменений | Готов |
-| [`architecture.md`](architecture.md) | Архитектура workspace, DAG крейтов, поток данных, линты, CI, рецепты | Готов |
-| [`lua-api.md`](lua-api.md) | Архитектурный контракт полной Lua-кастомизации, trait-хуки, выбор движка | Готов |
-| [`syntax.md`](syntax.md) | Грамматика (EBNF), токены, AST, правила раскрытия, коды диагностики, рецепты | Готов |
-| [`UML.md`](UML.md) | Mermaid UML-диаграмма проекта (`dimash-syntax` + статус будущих крейтов) | Готов |
+| [`architecture/overview.md`](architecture/overview.md) | Архитектура workspace, DAG крейтов, поток данных, линты, CI, рецепты | Готов |
+| [`lua/api.md`](lua/api.md) | Архитектурный контракт полной Lua-кастомизации, trait-хуки, выбор движка | Готов |
+| [`syntax/dimash-syntax.md`](syntax/dimash-syntax.md) | Грамматика (EBNF), токены, AST, правила раскрытия, коды диагностики, рецепты | Готов |
+| [`architecture/uml.md`](architecture/uml.md) | Mermaid UML-диаграмма проекта (`dimash-syntax` + статус будущих крейтов) | Готов |
 | `eval.md` | Вычислитель, области видимости, строгая модель ошибок, лимиты рекурсии | Запланирован (Этап `v0.2`) |
 | `runtime.md` | Процессы, пайпы, редиректы, job control, сигналы, RAII `fd`, builtins | Запланирован (Этап `v0.1`) |
 | `data.md` | Гибридные пайплайны `Bytes`/`Value`, операторы, нативные JSON/JSONL-кодеки | Запланирован (Этап `v0.5`) |
@@ -30,8 +30,8 @@
 
 ### Для разработчика
 
-1. Прочитайте [`architecture.md`](architecture.md) — разберитесь в DAG крейтов и границах `unsafe`.
-2. Если задача связана с расширяемостью, хуками или конфигами — прочитайте [`lua-api.md`](lua-api.md).
+1. Прочитайте [`architecture/overview.md`](architecture/overview.md) — разберитесь в DAG крейтов и границах `unsafe`.
+2. Если задача связана с расширяемостью, хуками или конфигами — прочитайте [`lua/api.md`](lua/api.md).
 3. Проверьте текущий состав workspace в [`../Cargo.toml`](../Cargo.toml) и локальные проверки CI в [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 4. Перед коммитом прогоните полный набор проверок:
 
@@ -171,12 +171,12 @@ pub struct Span {
 
 | Что нужно узнать | Куда смотреть |
 | --- | --- |
-| Общая архитектура, DAG крейтов, границы `unsafe` | [`architecture.md`](architecture.md) |
-| Поток данных от ввода строки до `exit code` | [`architecture.md#4-сквозной-поток-данных`](architecture.md#4-сквозной-поток-данных) |
-| Какие линты включены и что гоняет CI | [`architecture.md#7-workspace-линты-и-ci`](architecture.md#7-workspace-линты-и-ci) и [`../Cargo.toml`](../Cargo.toml) |
-| Как расширять `dimash` через Lua и писать trait-хуки | [`lua-api.md`](lua-api.md) |
-| Контракт подсказок диагностики `HintProvider` | [`lua-api.md#3-реализованный-контракт-hintprovider-в-dimash-syntax`](lua-api.md#3-реализованный-контракт-hintprovider-в-dimash-syntax) |
-| Архитектурное решение по бэкенду `dimash-lua` (нативная Rust Lua VM) | [`lua-api.md#5-принятое-архитектурное-решение-бэкенд-dimash-lua`](lua-api.md#5-принятое-архитектурное-решение-бэкенд-dimash-lua) |
+| Общая архитектура, DAG крейтов, границы `unsafe` | [`architecture/overview.md`](architecture/overview.md) |
+| Поток данных от ввода строки до `exit code` | [`architecture.md#4-сквозной-поток-данных`](architecture/overview.md#4-сквозной-поток-данных) |
+| Какие линты включены и что гоняет CI | [`architecture/overview.md#7-workspace-линты-и-ci`](architecture/overview.md#7-workspace-линты-и-ci) и [`../Cargo.toml`](../Cargo.toml) |
+| Как расширять `dimash` через Lua и писать trait-хуки | [`lua/api.md`](lua/api.md) |
+| Контракт подсказок диагностики `HintProvider` | [`lua-api.md#3-реализованный-контракт-hintprovider-в-dimash-syntax`](lua/api.md#3-реализованный-контракт-hintprovider-в-dimash-syntax) |
+| Архитектурное решение по бэкенду `dimash-lua` (нативная Rust Lua VM) | [`lua-api.md#5-принятое-архитектурное-решение-бэкенд-dimash-lua`](lua/api.md#5-принятое-архитектурное-решение-бэкенд-dimash-lua) |
 | Настройки компиляции workspace и profile release | [`../Cargo.toml`](../Cargo.toml) |
 | Конфигурация GitHub Actions CI | [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) |
 | Текущий код синтаксического крейта | [`../crates/dimash-syntax/src/`](../crates/dimash-syntax/src/) |
@@ -187,12 +187,12 @@ pub struct Span {
 
 | Задача | Какие файлы менять | Что обязательно проверить |
 | --- | --- | --- |
-| **Добавить токен или ключевое слово** | `crates/dimash-syntax/src/token/`, `lexer/`, при необходимости `parser/` и `ast/` | Snapshot-тесты AST, подсветка, `docs/syntax.md` |
+| **Добавить токен или ключевое слово** | `crates/dimash-syntax/src/token/`, `lexer/`, при необходимости `parser/` и `ast/` | Snapshot-тесты AST, подсветка, `docs/syntax/dimash-syntax.md` |
 | **Изменить текст/логику ошибки парсера** | `crates/dimash-syntax/src/diagnostics/` (и `parser/`, если меняется место срабатывания) | Код диагностики стабилен, `HintProvider` сохраняет контракт, тест форматирования |
 | **Добавить управляющую конструкцию языка** | `dimash-syntax` (`token`/`ast`/`parser`) → `dimash-eval` (`control/`) → `dimash-context` (`guard/analyzer.rs`) | Обход AST в guard, строгая модель ошибок, тесты `Incomplete` |
 | **Добавить builtin-команду** | `crates/dimash-runtime/src/builtin/` + проброс порта в `dimash-cli/src/wiring/` (если нужен `history`/`guard`/`context`) | Работа внутри пайпа, восстановление `fd`, `docs/runtime.md` |
 | **Добавить оператор для `Value`-пайплайна** | `crates/dimash-data/src/ops/` (и `predicate/`, если нужна фильтрация) + регистрация в `dimash-cli/src/wiring/` | Пустые/смешанные таблицы, `EPIPE`, `docs/data.md` |
 | **Добавить правило AST-guard** | `crates/dimash-context/src/guard/rules.rs` + тесты в `analyzer.rs` | Вложенные `$(...)`/`if`, режимы `off`/`warn`/`block`, `docs/context-guard.md` |
-| **Добавить точку расширения Lua** | Trait-порт в целевом крейте (`hooks/`) → биндинг в `dimash-lua/src/api/` → связывание в `dimash-cli/src/wiring/` | Нет цикла зависимостей, настраиваемый таймаут, обновить [`lua-api.md`](lua-api.md) |
-| **Добавить новый крейт в workspace** | `crates/<name>/Cargo.toml`, `crates/<name>/src/lib.rs`, корневой `Cargo.toml` (`members`) | `#![forbid(unsafe_code)]` (если возможно), `[lints] workspace = true`, обновить [`architecture.md`](architecture.md) |
-| **Изменить линты или проверки CI** | `Cargo.toml` (`[workspace.lints.*]`), `.github/workflows/ci.yml` | Прогон всех 4 команд CI локально, обновить [`architecture.md`](architecture.md) |
+| **Добавить точку расширения Lua** | Trait-порт в целевом крейте (`hooks/`) → биндинг в `dimash-lua/src/api/` → связывание в `dimash-cli/src/wiring/` | Нет цикла зависимостей, настраиваемый таймаут, обновить [`lua/api.md`](lua/api.md) |
+| **Добавить новый крейт в workspace** | `crates/<name>/Cargo.toml`, `crates/<name>/src/lib.rs`, корневой `Cargo.toml` (`members`) | `#![forbid(unsafe_code)]` (если возможно), `[lints] workspace = true`, обновить [`architecture/overview.md`](architecture/overview.md) |
+| **Изменить линты или проверки CI** | `Cargo.toml` (`[workspace.lints.*]`), `.github/workflows/ci.yml` | Прогон всех 4 команд CI локально, обновить [`architecture/overview.md`](architecture/overview.md) |

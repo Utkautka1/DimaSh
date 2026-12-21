@@ -10,7 +10,7 @@
   - Корневой `Cargo.toml` (`resolver = "2"`, `edition = "2024"`, `rust-version = "1.85"`).
   - Строгие workspace-линты: `missing_docs = "warn"`, `clippy::unwrap_used = "deny"`, `clippy::expect_used = "deny"`, `clippy::panic = "deny"`, `clippy::dbg_macro = "deny"`, `clippy::unimplemented = "deny"`.
   - GitHub Actions workflow `.github/workflows/ci.yml` (`cargo fmt --check`, `cargo clippy`, `cargo test`, `cargo doc`).
-  - Каркас `README.md`, `README.ru.md`, `CHANGELOG.md` и подробная документация для разработчиков и ИИ-агентов в `docs/` (`README.md`, `architecture.md`, `lua-api.md`, `syntax.md`, `UML.md`).
+  - Каркас `README.md`, `README.ru.md`, `CHANGELOG.md` и подробная документация для разработчиков и ИИ-агентов в `docs/` (`README.md`, `architecture/overview.md`, `architecture/uml.md`, `syntax/dimash-syntax.md`, `lua/api.md`).
 - **Блок 1 — `dimash-syntax` (`#![forbid(unsafe_code)]`, 0 внешних crate'ов, 0 паник):**
   - `span/`: `SourceId`, `Span`, `LineCol`, `SourceFile`, `SourceMap` с поддержкой LF/CRLF и UTF-8.
   - `token/`: `Token`, `TokenKind`, `DoubleQuotePart`, распознавание ключевых слов и терминаторов команд.

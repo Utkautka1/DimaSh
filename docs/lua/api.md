@@ -33,12 +33,12 @@
 
 ## 3. Реализованный контракт `HintProvider` в `dimash-syntax`
 
-В [`../crates/dimash-syntax/src/lib.rs`](../crates/dimash-syntax/src/lib.rs) крейт `dimash-syntax` уже фиксирует точку расширения для переопределения и локализации диагностических подсказок:
+В [`../../crates/dimash-syntax/src/lib.rs`](../../crates/dimash-syntax/src/lib.rs) крейт `dimash-syntax` уже фиксирует точку расширения для переопределения и локализации диагностических подсказок:
 
 - **Модуль:** `dimash_syntax::diagnostics`
 - **Реэкспорт на уровне крейта:** `pub use diagnostics::{Diagnostic, DiagnosticCode, HintProvider, Severity, format_diagnostic};`
 
-> **Статус на диске:** модуль `crates/dimash-syntax/src/diagnostics/` (`mod.rs`, `codes.rs`, `format.rs`, `tests.rs`) полностью реализован и покрыт unit- и интеграционными тестами (`custom_hint_provider_and_explicit_hint_precedence`, `formats_diagnostic_with_default_and_custom_hints`), включая `HintProvider` и `DefaultHintProvider`. Подробности см. в [`syntax.md`](syntax.md).
+> **Статус на диске:** модуль `crates/dimash-syntax/src/diagnostics/` (`mod.rs`, `codes.rs`, `format.rs`, `tests.rs`) полностью реализован и покрыт unit- и интеграционными тестами (`custom_hint_provider_and_explicit_hint_precedence`, `formats_diagnostic_with_default_and_custom_hints`), включая `HintProvider` и `DefaultHintProvider`. Подробности см. в [`../syntax/dimash-syntax.md`](../syntax/dimash-syntax.md).
 
 ### Зачем нужен `HintProvider`
 
@@ -178,6 +178,6 @@ impl EvalHooks for NoopEvalHooks {}
 - [ ] Есть no-op или default-реализация, не требующая `dimash-lua`.
 - [ ] Все функции и методы **≤ 25 строк**, без `unwrap()`/`expect()`/`panic!()`.
 - [ ] Для горячего пути (ввод/промпт/подсветка) предусмотрен настраиваемый таймаут и fallback.
-- [ ] Нет циклической зависимости в DAG (проверить схему в [`architecture.md`](architecture.md)).
+- [ ] Нет циклической зависимости в DAG (проверить схему в [`../architecture/overview.md`](../architecture/overview.md)).
 - [ ] Написан unit-тест на вызов хука и на корректный fallback при ошибке.
-- [ ] Обновлена таблица точек расширения в этом файле ([`lua-api.md`](lua-api.md)).
+- [ ] Обновлена таблица точек расширения в этом файле ([`api.md`](api.md)).
