@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "dimash-data"
+version = "0.1.0"
+
+[[package]]
 name = "dimash-eval"
 version = "0.1.0"
 dependencies = [
