@@ -9,6 +9,7 @@ VERSION="latest"
 PREFIX=""
 FROM_SOURCE=0
 ADD_TO_SHELLS=0
+SET_DEFAULT=0
 UNINSTALL=0
 DRY_RUN=0
 TMP_DIR=""
@@ -26,6 +27,7 @@ Options:
   --repo <OWNER/REPO>  GitHub repository for release downloads (default: dimaster/dimash)
   --from-source        Build from the local repository with cargo --release
   --add-to-shells      Register installed binary in /etc/shells (requires root)
+  --set-default        Register in /etc/shells (via sudo if needed) and run chsh
   --uninstall          Remove installed dimash binary (and /etc/shells entry if root)
   --dry-run            Print planned actions without modifying the system
   -h, --help           Show this help message
@@ -66,6 +68,7 @@ parse_args() {
                 REPO="$2"; shift 2 ;;
             --from-source) FROM_SOURCE=1; shift ;;
             --add-to-shells) ADD_TO_SHELLS=1; shift ;;
+            --set-default) ADD_TO_SHELLS=1; SET_DEFAULT=1; shift ;;
             --uninstall) UNINSTALL=1; shift ;;
             --dry-run) DRY_RUN=1; shift ;;
             -h|--help) usage; exit 0 ;;
@@ -174,20 +177,32 @@ register_shell() {
     if [[ "${ADD_TO_SHELLS}" -ne 1 ]]; then
         return 0
     fi
-    if [[ "$(id -u)" -ne 0 ]]; then
-        log_warn "Для записи в /etc/shells нужны права root — пропускаем."
-        return 0
-    fi
-    if grep -Fxq "${bin_path}" /etc/shells 2>/dev/null; then
+    if ! grep -Fxq "${bin_path}" /etc/shells 2>/dev/null; then
+        if [[ "${DRY_RUN}" -eq 1 ]]; then
+            log_info "[dry-run] append ${bin_path} >> /etc/shells"
+        elif [[ "$(id -u)" -eq 0 ]]; then
+            printf '%s\n' "${bin_path}" >> /etc/shells
+            log_ok "Добавлено в /etc/shells: ${bin_path}"
+        elif command -v sudo >/dev/null 2>&1; then
+            printf '%s\n' "${bin_path}" | sudo tee -a /etc/shells >/dev/null
+            log_ok "Добавлено в /etc/shells: ${bin_path}"
+        else
+            log_warn "Для записи в /etc/shells нужны права root или sudo — пропускаем."
+            return 0
+        fi
+    else
         log_ok "${bin_path} уже зарегистрирован в /etc/shells"
-        return 0
     fi
-    if [[ "${DRY_RUN}" -eq 1 ]]; then
-        log_info "[dry-run] append ${bin_path} >> /etc/shells"
-        return 0
+    if [[ "${SET_DEFAULT}" -eq 1 ]]; then
+        if [[ "${DRY_RUN}" -eq 1 ]]; then
+            log_info "[dry-run] chsh -s ${bin_path}"
+        elif command -v chsh >/dev/null 2>&1; then
+            chsh -s "${bin_path}"
+            log_ok "Shell по умолчанию изменён на ${bin_path} (перезайдите в сессию)"
+        else
+            log_warn "Команда chsh не найдена — задайте ${bin_path} вручную."
+        fi
     fi
-    printf '%s\n' "${bin_path}" >> /etc/shells
-    log_ok "Добавлено в /etc/shells: ${bin_path}"
 }
 
 uninstall_dimash() {
