@@ -64,7 +64,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
 | **Структура `src/`** | Только смысловые подпапки (`span/`, `lexer/`, `ast/`, ...), без плоских свалок | Структура крейтов и review |
 | **Безопасность памяти** | `#![forbid(unsafe_code)]` везде, где нет FFI/syscalls/SCM_RIGHTS | Атрибут в `lib.rs` и review |
 | **Запрет паник в prod** | **0** `unwrap()`, `expect()`, `panic!()`, `unimplemented!()`, `dbg!()` | Workspace Clippy (`deny`) |
-| **0 внешних crate'ов** | Только Rust `std` (и минимальные `extern "C"` к системному `libc` в `dimash-runtime` / `dimash-line`; решение по `libluajit` открыто) | Проверка `Cargo.toml` |
+| **0 внешних crate'ов** | Только Rust `std` (и минимальные `extern "C"` к системному `libc` в `dimash-runtime` / `dimash-line`; `dimash-lua` — нативная Lua VM на чистом Rust) | Проверка `Cargo.toml` |
 | **Документирование** | `//!` и `///` на каждый модуль, структуру, enum, публичный метод; поясняй **зачем**, а не синтаксис | `missing_docs = "warn"` + `RUSTDOCFLAGS="-D warnings"` |
 | **Lua-кастомизация** | Всё поведение кастомизируется через Lua и API `dimash` (без sandbox, с настраиваемыми таймаутами) | Архитектурные trait-хуки в каждом крейте |
 | **Явная семантика** | Без неявного word splitting, неожиданного globbing и тихого fallback на `/bin/sh` | Тесты `dimash-syntax` и `dimash-eval` |
@@ -176,7 +176,7 @@ pub struct Span {
 | Какие линты включены и что гоняет CI | [`architecture.md#7-workspace-линты-и-ci`](architecture.md#7-workspace-линты-и-ci) и [`../Cargo.toml`](../Cargo.toml) |
 | Как расширять `dimash` через Lua и писать trait-хуки | [`lua-api.md`](lua-api.md) |
 | Контракт подсказок диагностики `HintProvider` | [`lua-api.md#3-реализованный-контракт-hintprovider-в-dimash-syntax`](lua-api.md#3-реализованный-контракт-hintprovider-в-dimash-syntax) |
-| Открытый выбор между Rust Lua VM и `libluajit` | [`lua-api.md#5-открытое-архитектурное-решение-бэкенд-dimash-lua`](lua-api.md#5-открытое-архитектурное-решение-бэкенд-dimash-lua) |
+| Архитектурное решение по бэкенду `dimash-lua` (нативная Rust Lua VM) | [`lua-api.md#5-принятое-архитектурное-решение-бэкенд-dimash-lua`](lua-api.md#5-принятое-архитектурное-решение-бэкенд-dimash-lua) |
 | Настройки компиляции workspace и profile release | [`../Cargo.toml`](../Cargo.toml) |
 | Конфигурация GitHub Actions CI | [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) |
 | Текущий код синтаксического крейта | [`../crates/dimash-syntax/src/`](../crates/dimash-syntax/src/) |

@@ -19,3 +19,4 @@
   - `parser/`: рекурсивный спуск с Pratt-парсером выражений, лимитом `MAX_PARSE_DEPTH = 64`, `ParseStatus::Incomplete`, синхронизацией ошибок и сборкой `WordExpr` без неявного word splitting.
   - `diagnostics/`: коды `E0101`–`E0109`, `Severity`, `Diagnostic`, `DiagnosticLabel`, `format_diagnostic`, `HintProvider` и `DefaultHintProvider` (точка кастомизации из Lua).
   - Тесты: 30 unit-тестов и 8 интеграционных тестов (`syntax_integration`).
+- **Архитектурное решение по `dimash-lua`:** зафиксирована **нативная Lua bytecode-VM с нуля на чистом Rust** (100% без внешних библиотек, `#![forbid(unsafe_code)]`).
