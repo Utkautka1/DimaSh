@@ -163,7 +163,7 @@ git clone <your-repo-url> dimash && cd dimash && ./scripts/install.sh --from-sou
 
 ## DimaSter Integration
 
-When running inside **[DimaSter](https://github.com/dimaster/terminal)** (or Ghostty / Kitty), `dimash` automatically activates:
+When running inside **[DimaSter](https://github.com/Utkautka1/DimaSter)** (or Ghostty / Kitty), `dimash` automatically activates:
 
 - **Native pill prompt:** calls `dimaster prompt --shell fish --status <code>` once per command (preserving spacing and rendering above the editing line so keystrokes never flicker).
 - **OSC 133 / OSC 633 markers:** emits `133;A` (prompt start), `633;E;<cmd>` + `133;C` (preexec, control-sanitized), and `133;D;<status>` (postexec).

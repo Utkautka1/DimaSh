@@ -160,7 +160,7 @@ git clone <url-вашего-репозитория> dimash && cd dimash && ./scr
 
 ## Интеграция с DimaSter
 
-При запуске внутри **DimaSter** (а также Ghostty / Kitty) автоматически работают:
+При запуске внутри **[DimaSter](https://github.com/Utkautka1/DimaSter)** (а также Ghostty / Kitty) автоматически работают:
 
 - **Нативный pill-промпт:** вызывает `dimaster prompt --shell fish --status <code>` один раз на команду (сохраняя отступы и не мерцая при наборе).
 - **OSC 133 / OSC 633:** отправляет `133;A` (начало промпта), `633;E;<cmd>` + `133;C` (preexec) и `133;D;<status>` (postexec).
