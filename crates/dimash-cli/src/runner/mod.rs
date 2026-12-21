@@ -121,6 +121,11 @@ impl ShellSession {
         self.evaluator.executor.guard()
     }
 
+    /// Возвращает признак production-контекста для live-подсветки рисков.
+    pub const fn is_prod(&self) -> bool {
+        self.is_prod
+    }
+
     /// Формирует контекст для Lua и встроенного prompt provider.
     pub fn prompt_context(
         &self,

@@ -59,18 +59,16 @@ Measured on Linux (`--release`, `--no-config -c`, **50 runs**, lower is better) 
 
 ## Installation
 
-### From source (recommended right now)
+### One-line install
 
 ```bash
-git clone <your-repo-url> dimash
-cd dimash
-./scripts/install.sh --from-source
+curl -fsSL https://raw.githubusercontent.com/<owner>/dimash/main/scripts/install.sh | bash
 ```
 
-### From GitHub Releases (with SHA-256 verification)
+### From source
 
 ```bash
-./scripts/install.sh --repo <owner>/dimash --version v0.1.0
+git clone <your-repo-url> dimash && cd dimash && ./scripts/install.sh --from-source
 ```
 
 Useful installer flags:

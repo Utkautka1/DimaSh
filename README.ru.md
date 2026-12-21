@@ -59,18 +59,16 @@
 
 ## Установка
 
+### Одной командой
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/<owner>/dimash/main/scripts/install.sh | bash
+```
+
 ### Из исходников
 
 ```bash
-git clone <url-вашего-репозитория> dimash
-cd dimash
-./scripts/install.sh --from-source
-```
-
-### Из GitHub Releases (с проверкой SHA-256)
-
-```bash
-./scripts/install.sh --repo <owner>/dimash --version v0.1.0
+git clone <url-вашего-репозитория> dimash && cd dimash && ./scripts/install.sh --from-source
 ```
 
 Полезные флаги установщика:

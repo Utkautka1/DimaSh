@@ -58,26 +58,26 @@
   </g>
 
   <!-- Right column: Terminal mockup -->
-  <g transform="translate(600, 56)">
-    <rect width="540" height="268" rx="16" fill="url(#card)" stroke="#475569" stroke-opacity="0.7"/>
-    <rect width="540" height="36" rx="16" fill="#1e293b"/>
-    <rect y="20" width="540" height="16" fill="#1e293b"/>
+  <g transform="translate(580, 56)">
+    <rect width="564" height="268" rx="16" fill="url(#card)" stroke="#475569" stroke-opacity="0.7"/>
+    <rect width="564" height="36" rx="16" fill="#1e293b"/>
+    <rect y="20" width="564" height="16" fill="#1e293b"/>
     <circle cx="22" cy="18" r="6" fill="#ef4444"/>
     <circle cx="42" cy="18" r="6" fill="#f59e0b"/>
     <circle cx="62" cy="18" r="6" fill="#22c55e"/>
-    <text x="270" y="23" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#94a3b8">dimash — ~/DimaS/DimaSh</text>
+    <text x="282" y="23" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#94a3b8">dimash — ~/DimaS/DimaSh</text>
 
-    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5">
-      <text x="22" y="68"><tspan fill="#38bdf8">[Default]</tspan> <tspan fill="#cbd5e1">~/DimaS/DimaSh&gt;</tspan> <tspan fill="#e2e8f0">let x = 42; if $x == 42 { echo ok }</tspan></text>
-      <text x="22" y="92" fill="#22c55e">ok</text>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5">
+      <text x="20" y="68"><tspan fill="#38bdf8">[Default]</tspan> <tspan fill="#818cf8">~/DimaSh&gt;</tspan> <tspan fill="#c084fc">let</tspan> <tspan fill="#e2e8f0">x = 42;</tspan> <tspan fill="#c084fc">if</tspan> <tspan fill="#60a5fa">$x</tspan> <tspan fill="#22d3ee">==</tspan> <tspan fill="#e2e8f0">42 {</tspan> <tspan fill="#22c55e">echo</tspan> <tspan fill="#e2e8f0">ok }</tspan></text>
+      <text x="20" y="92" fill="#22c55e">ok</text>
 
-      <text x="22" y="126"><tspan fill="#38bdf8">[Default]</tspan> <tspan fill="#cbd5e1">~/DimaS/DimaSh&gt;</tspan> <tspan fill="#e2e8f0">data where '[{"id":1},{"id":2}]' 'id == 2'</tspan></text>
-      <text x="22" y="150" fill="#fbbf24">[{"id":2}]</text>
+      <text x="20" y="126"><tspan fill="#38bdf8">[Default]</tspan> <tspan fill="#818cf8">~/DimaSh&gt;</tspan> <tspan fill="#22c55e">data</tspan> <tspan fill="#e2e8f0">take</tspan> <tspan fill="#fbbf24">'[{"id":1},{"id":2}]'</tspan> <tspan fill="#e2e8f0">1</tspan></text>
+      <text x="20" y="150" fill="#fbbf24">[{"id":1}]</text>
 
-      <text x="22" y="184"><tspan fill="#f87171">[prod!]</tspan> <tspan fill="#cbd5e1">~/srv&gt;</tspan> <tspan fill="#ef4444" font-weight="700">rm -rf /</tspan></text>
-      <text x="22" y="208" fill="#fca5a5">guard[block]: critical path deletion prevented</text>
+      <text x="20" y="184"><tspan fill="#f87171">[prod!]</tspan> <tspan fill="#818cf8">~/srv&gt;</tspan> <tspan fill="#ef4444" font-weight="700">rm -rf /</tspan></text>
+      <text x="20" y="208" fill="#fca5a5">guard[block]: critical path deletion prevented</text>
 
-      <text x="22" y="242"><tspan fill="#38bdf8">[Default]</tspan> <tspan fill="#cbd5e1">~/DimaS/DimaSh&gt;</tspan> <tspan fill="#c084fc">_</tspan></text>
+      <text x="20" y="242"><tspan fill="#38bdf8">[Default]</tspan> <tspan fill="#818cf8">~/DimaSh&gt;</tspan> <tspan fill="#22c55e">ls</tspan><tspan fill="#64748b"> -la --color</tspan></text>
     </g>
   </g>
 </svg>

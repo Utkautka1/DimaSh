@@ -112,7 +112,7 @@ install_from_source() {
         exit 1
     fi
     local root
-    root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    root="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")/.." && pwd)"
     if [[ ! -f "${root}/Cargo.toml" ]]; then
         log_err "Cargo.toml не найден в ${root}. Запустите скрипт из репозитория dimash."
         exit 1

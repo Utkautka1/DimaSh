@@ -1,14 +1,16 @@
 //! POSIX-редактор интерактивного ввода на основе `dimash-line`.
 
+use std::collections::HashMap;
 use std::io::{self, Write};
+use std::os::unix::fs::PermissionsExt;
 
 use dimash_context::{ConfirmPrompter, GuardFinding};
 use dimash_line::{
     BRACKETED_PASTE_DISABLE, BRACKETED_PASTE_ENABLE, CompletionEngine, CompletionRequest,
-    EditorAction, Key, KeyDecoder, KeyEvent, Keymap, KeymapMode, LineBuffer, LineHooks,
-    NoopLineHooks, PromptEngine, RawModeGuard, TerminalBackend, UnixTerminalBackend,
-    default_prompt,
+    EditorAction, Highlighter, Key, KeyDecoder, KeyEvent, Keymap, KeymapMode, LineBuffer,
+    LineHooks, NoopLineHooks, PromptEngine, RawModeGuard, TerminalBackend, UnixTerminalBackend,
 };
+use dimash_runtime::BuiltinRegistry;
 use dimash_syntax::{ParseStatus, parse_source};
 
 use crate::runner::ShellSession;
@@ -132,7 +134,7 @@ fn read_line(
 ) -> Option<Option<String>> {
     let mut state = LineReadState::new(session);
     loop {
-        redraw(&state.buffer, state.continuation, status, session);
+        redraw(&mut state, status, session);
         if let Some(line) = read_and_dispatch(backend, decoder, keymap, &mut state, session)? {
             return Some(line);
         }
@@ -144,6 +146,8 @@ struct LineReadState {
     history: Vec<String>,
     history_index: usize,
     continuation: bool,
+    lookup: CommandLookup,
+    highlighter: Highlighter,
 }
 
 impl LineReadState {
@@ -155,8 +159,55 @@ impl LineReadState {
             history,
             history_index,
             continuation: false,
+            lookup: CommandLookup::new(),
+            highlighter: Highlighter::default(),
         }
     }
+}
+
+/// Кэш проверки существования команд для мгновенной подсветки (≤ 1 мкс на повтор).
+struct CommandLookup {
+    builtins: BuiltinRegistry,
+    cache: HashMap<String, bool>,
+}
+
+impl CommandLookup {
+    fn new() -> Self {
+        Self {
+            builtins: BuiltinRegistry::new(),
+            cache: HashMap::new(),
+        }
+    }
+
+    fn is_known(&mut self, name: &str) -> bool {
+        if name.is_empty() {
+            return false;
+        }
+        if name == "data" || self.builtins.is_builtin(name) {
+            return true;
+        }
+        if let Some(&cached) = self.cache.get(name) {
+            return cached;
+        }
+        let found = command_exists_on_disk(name);
+        self.cache.insert(name.to_owned(), found);
+        found
+    }
+}
+
+fn command_exists_on_disk(name: &str) -> bool {
+    if name.contains('/') {
+        return is_executable_file(std::path::Path::new(name));
+    }
+    let Some(path_var) = std::env::var_os("PATH") else {
+        return false;
+    };
+    std::env::split_paths(&path_var).any(|dir| is_executable_file(&dir.join(name)))
+}
+
+fn is_executable_file(path: &std::path::Path) -> bool {
+    std::fs::metadata(path)
+        .is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
 }
 
 fn history_for_session(session: &ShellSession) -> Vec<String> {
@@ -228,12 +279,45 @@ fn intercept_editor_action(
         apply_completion(&mut state.buffer, session);
         return true;
     }
+    if accept_autosuggestion(action, &mut state.buffer, &state.history) {
+        return true;
+    }
     navigate_history(
         action.clone(),
         &state.history,
         &mut state.history_index,
         &mut state.buffer,
     )
+}
+
+/// Принимает fish-style подсказку из истории по `Right` / `End` / `Ctrl-E` в конце строки.
+fn accept_autosuggestion(
+    action: &EditorAction,
+    buffer: &mut LineBuffer,
+    history: &[String],
+) -> bool {
+    if !matches!(action, EditorAction::MoveRight | EditorAction::MoveEnd) {
+        return false;
+    }
+    if buffer.cursor() != buffer.as_str().len() {
+        return false;
+    }
+    let Some(suggestion) = autosuggest_suffix(buffer.as_str(), history) else {
+        return false;
+    };
+    buffer.insert_str(suggestion);
+    true
+}
+
+fn autosuggest_suffix<'a>(prefix: &str, history: &'a [String]) -> Option<&'a str> {
+    if prefix.is_empty() || prefix.contains('\n') {
+        return None;
+    }
+    history
+        .iter()
+        .rev()
+        .find(|entry| entry.starts_with(prefix) && entry.as_str() != prefix)
+        .map(|entry| &entry[prefix.len()..])
 }
 
 fn is_incomplete(buffer: &LineBuffer) -> bool {
@@ -370,25 +454,89 @@ fn apply_kill_action(action: EditorAction, buffer: &mut LineBuffer) {
     }
 }
 
-fn redraw(buffer: &LineBuffer, continuation: bool, status: u8, session: &ShellSession) {
-    let context = session.prompt_context(i32::from(status), continuation);
-    let provider = session.prompt_provider();
-    let prompt = PromptEngine::default().render(&context, provider).text;
-    let prompt = if prompt.is_empty() {
-        default_prompt(&context)
+fn redraw(state: &mut LineReadState, status: u8, session: &ShellSession) {
+    let context = session.prompt_context(i32::from(status), state.continuation);
+    let prompt = render_prompt(&context, session);
+    let text = state.buffer.as_str();
+    let spans =
+        state
+            .highlighter
+            .highlight(text, Some(session.guard()), session.is_prod(), |cmd| {
+                state.lookup.is_known(cmd)
+            });
+    let highlighted = state.highlighter.render_ansi(text, &spans);
+    let ghost = if state.buffer.cursor() == text.len() {
+        autosuggest_suffix(text, &state.history).unwrap_or("")
     } else {
-        prompt
+        ""
     };
-    let frame = format_redraw_frame(&prompt, buffer);
+    let frame = format_redraw_frame(&prompt, text, &highlighted, state.buffer.cursor(), ghost);
     write_raw_bytes(frame.as_bytes());
 }
 
-/// Формирует ANSI-кадр строки и возвращает терминальный курсор на позицию буфера.
-fn format_redraw_frame(prompt: &str, buffer: &LineBuffer) -> String {
-    let text = buffer.as_str();
-    let rendered = text.replace('\n', "\r\n");
+fn render_prompt(context: &dimash_line::PromptContext, session: &ShellSession) -> String {
+    if let Some(provider) = session.prompt_provider() {
+        let rendered = PromptEngine::default().render(context, Some(provider));
+        if !rendered.used_fallback && !rendered.text.is_empty() {
+            return rendered.text;
+        }
+    }
+    format_colored_default_prompt(context)
+}
+
+/// Красивый ANSI-промпт по умолчанию в духе fish/zsh (Lua PromptProvider перекрывает его).
+fn format_colored_default_prompt(ctx: &dimash_line::PromptContext) -> String {
+    if ctx.multiline {
+        return "\x1b[90m...>\x1b[0m ".to_string();
+    }
+    let cwd = format_short_cwd(&ctx.cwd);
+    let ctx_color = if ctx.is_prod { "1;31" } else { "36" };
+    let prod = if ctx.is_prod { "!" } else { "" };
+    let err = if ctx.last_exit_code == 0 {
+        ""
+    } else {
+        " \x1b[31m[err]\x1b[0m"
+    };
+    let arrow = if ctx.last_exit_code == 0 {
+        "\x1b[32m>\x1b[0m"
+    } else {
+        "\x1b[31m>\x1b[0m"
+    };
+    format!(
+        "\x1b[{ctx_color}m[{}{prod}]\x1b[0m \x1b[1;34m{cwd}\x1b[0m{err}{arrow} ",
+        ctx.context_name
+    )
+}
+
+fn format_short_cwd(cwd: &std::path::Path) -> String {
+    if let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from)
+        && let Ok(rel) = cwd.strip_prefix(&home)
+    {
+        return if rel.as_os_str().is_empty() {
+            "~".to_string()
+        } else {
+            format!("~/{}", rel.display())
+        };
+    }
+    cwd.display().to_string()
+}
+
+/// Формирует ANSI-кадр с подсветкой, ghost-подсказкой и возвращает курсор на позицию буфера.
+fn format_redraw_frame(
+    prompt: &str,
+    plain_text: &str,
+    rendered_text: &str,
+    cursor_byte: usize,
+    ghost: &str,
+) -> String {
+    let rendered = rendered_text.replace('\n', "\r\n");
     let mut frame = format!("\r\x1b[2K{prompt}{rendered}");
-    let back = cursor_backward_chars(text, buffer.cursor());
+    if !ghost.is_empty() {
+        frame.push_str("\x1b[90m");
+        frame.push_str(ghost);
+        frame.push_str("\x1b[0m");
+    }
+    let back = cursor_backward_chars(plain_text, cursor_byte) + ghost.chars().count();
     if back > 0 {
         frame.push_str(&format!("\x1b[{back}D"));
     }
@@ -430,19 +578,62 @@ mod tests {
         let mut buffer = LineBuffer::from_text("echo hello");
         assert!(buffer.move_left());
         assert!(buffer.move_left());
-        let frame = format_redraw_frame("[default] ~> ", &buffer);
+        let frame = format_redraw_frame(
+            "[default] ~> ",
+            buffer.as_str(),
+            buffer.as_str(),
+            buffer.cursor(),
+            "",
+        );
         assert_eq!(frame, "\r\x1b[2K[default] ~> echo hello\x1b[2D");
     }
 
     #[test]
     fn redraw_frame_handles_cyrillic_and_end_cursor() {
         let mut buffer = LineBuffer::from_text("привет");
-        let end_frame = format_redraw_frame("[default] ~> ", &buffer);
+        let end_frame = format_redraw_frame(
+            "[default] ~> ",
+            buffer.as_str(),
+            buffer.as_str(),
+            buffer.cursor(),
+            "",
+        );
         assert_eq!(end_frame, "\r\x1b[2K[default] ~> привет");
 
         buffer.move_home();
-        let home_frame = format_redraw_frame("[default] ~> ", &buffer);
+        let home_frame = format_redraw_frame(
+            "[default] ~> ",
+            buffer.as_str(),
+            buffer.as_str(),
+            buffer.cursor(),
+            "",
+        );
         assert_eq!(home_frame, "\r\x1b[2K[default] ~> привет\x1b[6D");
+    }
+
+    #[test]
+    fn redraw_frame_renders_ghost_autosuggestion_and_repositions_cursor() {
+        let buffer = LineBuffer::from_text("git st");
+        let frame = format_redraw_frame(
+            "> ",
+            buffer.as_str(),
+            buffer.as_str(),
+            buffer.cursor(),
+            "atus",
+        );
+        assert_eq!(frame, "\r\x1b[2K> git st\x1b[90matus\x1b[0m\x1b[4D");
+    }
+
+    #[test]
+    fn accepts_autosuggestion_from_history_at_line_end() {
+        let history = vec!["git status".to_string(), "git log".to_string()];
+        let mut buffer = LineBuffer::from_text("git s");
+        assert!(accept_autosuggestion(
+            &EditorAction::MoveRight,
+            &mut buffer,
+            &history
+        ));
+        assert_eq!(buffer.as_str(), "git status");
     }
 
     #[test]
