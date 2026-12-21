@@ -3,7 +3,7 @@
 mod features;
 mod osc;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 
@@ -72,6 +72,7 @@ fn repl_loop(no_config: bool) -> u8 {
 fn input_loop(raw: &mut RawModeGuard<'_, UnixTerminalBackend>, session: &mut ShellSession) -> u8 {
     let mut decoder = KeyDecoder::new();
     let mut keymap = Keymap::new(KeymapMode::Emacs);
+    let mut pending = VecDeque::new();
     let mut last_status = 0u8;
     let mut last_duration_ms = 0u64;
     loop {
@@ -79,6 +80,7 @@ fn input_loop(raw: &mut RawModeGuard<'_, UnixTerminalBackend>, session: &mut She
             raw.backend_mut(),
             &mut decoder,
             &mut keymap,
+            &mut pending,
             last_status,
             last_duration_ms,
             session,
@@ -156,6 +158,7 @@ fn read_line(
     backend: &mut UnixTerminalBackend,
     decoder: &mut KeyDecoder,
     keymap: &mut Keymap,
+    pending: &mut VecDeque<KeyEvent>,
     status: u8,
     duration_ms: u64,
     session: &ShellSession,
@@ -167,7 +170,11 @@ fn read_line(
     }
     loop {
         redraw(&mut state, status, session);
-        if let Some(line) = read_and_dispatch(backend, decoder, keymap, &mut state, session)? {
+        if pending.is_empty() {
+            let events = read_events(backend, decoder)?;
+            pending.extend(events);
+        }
+        if let Some(line) = handle_events(pending, keymap, &mut state, session) {
             return Some(line);
         }
     }
@@ -255,24 +262,13 @@ fn is_executable_file(path: &std::path::Path) -> bool {
         .is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
 }
 
-fn read_and_dispatch(
-    backend: &mut UnixTerminalBackend,
-    decoder: &mut KeyDecoder,
-    keymap: &mut Keymap,
-    state: &mut LineReadState,
-    session: &ShellSession,
-) -> Option<Option<Option<String>>> {
-    let events = read_events(backend, decoder)?;
-    Some(handle_events(events, keymap, state, session))
-}
-
 fn handle_events(
-    events: Vec<KeyEvent>,
+    pending: &mut VecDeque<KeyEvent>,
     keymap: &mut Keymap,
     state: &mut LineReadState,
     session: &ShellSession,
 ) -> Option<Option<String>> {
-    for event in events {
+    while let Some(event) = pending.pop_front() {
         if let Some(line) = handle_event(event, keymap, state, session) {
             return Some(line);
         }
