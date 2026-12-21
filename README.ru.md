@@ -24,16 +24,16 @@
 
 ## Живое демо
 
+Записано в чистой изолированной временной сессии без личных данных:
+
 <p align="center">
-  <img src="docs/assets/demo.svg" alt="Анимированная демонстрация работы dimash" width="100%" />
+  <img src="docs/assets/demo.gif" alt="Реальная записанная демонстрация работы dimash" width="100%" />
 </p>
 
-## Реальный скриншот
-
-Работает внутри **DimaSter** с родным pill-промптом, live-подсветкой команд и Nerd Font иконками через `eza`:
+## Скриншот
 
 <p align="center">
-  <img src="docs/assets/screenshot-ls.jpg" alt="dimash внутри DimaSter с pill-промптом и цветными иконками" width="100%" />
+  <img src="docs/assets/screenshot.png" alt="Скриншот dimash в изолированной сессии" width="100%" />
 </p>
 
 ---
@@ -154,7 +154,7 @@ git clone <url-вашего-репозитория> dimash && cd dimash && ./scr
 | `jobs` / `fg [%id]` / `bg [%id]` | POSIX job control с передачей TTY |
 | `gs`, `ga`, `gc`, `gp`, `gl`, `gco`, `gd`, `ll`, `la` | Fish-аббревиатуры, раскрываемые по `Space` / `Enter` |
 | `z [query]` | Встроенный `zoxide`-подобный прыжок поверх `history.jsonl` |
-| `ls`, `grep`, `diff` | Автоматические иконки (`eza`/`lsd`) и `--color=auto` в REPL |
+| `ls`, `cat`, `grep`, `diff` | Автоматически `eza --icons=auto --hyperlink`, `bat` (подсветка + номера строк) и `--color=auto` в REPL |
 
 ---
 

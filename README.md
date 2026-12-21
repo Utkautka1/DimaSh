@@ -24,16 +24,16 @@
 
 ## Live Demo
 
+Recorded in a clean, isolated temporary session with zero personal data:
+
 <p align="center">
-  <img src="docs/assets/demo.svg" alt="dimash animated interactive session demo" width="100%" />
+  <img src="docs/assets/demo.gif" alt="dimash real recorded interactive demo" width="100%" />
 </p>
 
-## Real Terminal Screenshot
-
-Running natively inside **DimaSter** with the native pill prompt, live syntax highlighting, and Nerd Font icons via `eza`:
+## Screenshot
 
 <p align="center">
-  <img src="docs/assets/screenshot-ls.jpg" alt="dimash running in DimaSter with pill prompt and colored icons" width="100%" />
+  <img src="docs/assets/screenshot.png" alt="dimash isolated terminal screenshot" width="100%" />
 </p>
 
 ---
@@ -157,7 +157,7 @@ git clone <your-repo-url> dimash && cd dimash && ./scripts/install.sh --from-sou
 | `jobs` / `fg [%id]` / `bg [%id]` | POSIX job control with TTY ownership handoff |
 | `gs`, `ga`, `gc`, `gp`, `gl`, `gco`, `gd`, `ll`, `la` | Fish-style abbreviations expanding in-place on `Space` / `Enter` |
 | `z [query]` | Built-in Zoxide-style frecency jump over `history.jsonl` |
-| `ls`, `grep`, `diff` | Auto `eza --icons=auto` / `lsd` / `--color=auto` in interactive REPL |
+| `ls`, `cat`, `grep`, `diff` | Auto `eza --icons=auto --hyperlink`, `bat` (syntax highlight + line numbers), `--color=auto` in REPL |
 
 ---
 

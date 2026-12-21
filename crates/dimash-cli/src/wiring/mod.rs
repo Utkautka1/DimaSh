@@ -813,11 +813,28 @@ fn resolve_interactive_command(
     if name == "ls" {
         return resolve_interactive_ls(args);
     }
+    if name == "cat" {
+        return resolve_interactive_cat(args);
+    }
     if name == "nano" {
         return resolve_interactive_nano(args);
     }
     let args = with_color_flag(name, args);
     (name.to_owned(), args)
+}
+
+/// Подменяет интерактивный `cat` на `bat` с подсветкой синтаксиса, номерами строк и заголовком.
+fn resolve_interactive_cat(args: &[String]) -> (String, Vec<String>) {
+    let has_flags = args.iter().any(|arg| arg.starts_with('-') && arg != "-");
+    if args.is_empty() || has_flags || !command_in_path("bat") {
+        return ("cat".to_owned(), args.to_vec());
+    }
+    let mut out = vec![
+        "--paging=never".to_owned(),
+        "--style=numbers,changes,header".to_owned(),
+    ];
+    out.extend_from_slice(args);
+    ("bat".to_owned(), out)
 }
 
 fn resolve_interactive_nano(args: &[String]) -> (String, Vec<String>) {

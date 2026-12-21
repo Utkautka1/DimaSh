@@ -68,11 +68,18 @@ fn parse_values(values: &[OsString]) -> Result<CliArgs, CliError> {
     while index < values.len() {
         let arg = values[index].to_string_lossy();
         match arg.as_ref() {
-            "--no-config" => no_config = true,
+            "--no-config" | "--norc" | "-f" => no_config = true,
+            "--login" | "--interactive" | "-l" | "-i" => {}
+            "--" => return parse_after_separator(values, index + 1, no_config),
             "--help" | "-h" => return Ok(result(RunMode::Help, no_config)),
             "--version" | "-V" => return Ok(result(RunMode::Version, no_config)),
             "-c" => return parse_command(values, index + 1, no_config),
             "--check" | "-n" => return parse_check(values, index + 1, no_config),
+            value if is_combined_shell_flags(value) => {
+                if let Some(parsed) = parse_combined_flags(value, values, index + 1, no_config)? {
+                    return Ok(parsed);
+                }
+            }
             value if value.starts_with('-') => {
                 return cli_error(format!("неизвестный флаг `{value}`"));
             }
@@ -81,6 +88,44 @@ fn parse_values(values: &[OsString]) -> Result<CliArgs, CliError> {
         index += 1;
     }
     Ok(result(RunMode::Repl, no_config))
+}
+
+fn parse_after_separator(
+    values: &[OsString],
+    index: usize,
+    no_config: bool,
+) -> Result<CliArgs, CliError> {
+    if index >= values.len() {
+        return Ok(result(RunMode::Repl, no_config));
+    }
+    parse_script(values, index, no_config)
+}
+
+/// Распознаёт комбинированные флаги редакторов/IDE (`-lc`, `-ilc`, `-ic`, `-il`, `-li`).
+fn is_combined_shell_flags(flag: &str) -> bool {
+    flag.len() > 2
+        && flag.starts_with('-')
+        && !flag.starts_with("--")
+        && flag[1..]
+            .chars()
+            .all(|ch| matches!(ch, 'l' | 'i' | 'c' | 'f'))
+}
+
+fn parse_combined_flags(
+    flag: &str,
+    values: &[OsString],
+    next_index: usize,
+    no_config: bool,
+) -> Result<Option<CliArgs>, CliError> {
+    let flags = &flag[1..];
+    let no_cfg = no_config || flags.contains('f');
+    if flags.contains('c') {
+        return parse_command(values, next_index, no_cfg).map(Some);
+    }
+    if no_cfg != no_config {
+        return Ok(Some(result(RunMode::Repl, no_cfg)));
+    }
+    Ok(None)
 }
 
 fn parse_command(values: &[OsString], index: usize, no_config: bool) -> Result<CliArgs, CliError> {
@@ -159,5 +204,34 @@ mod tests {
             Some(true)
         );
         assert!(parse_args(["--wrong".into()]).is_err());
+    }
+
+    #[test]
+    fn accepts_standard_editor_login_and_interactive_flags() {
+        assert_eq!(
+            parse_args(["-l".into()]).ok().map(|a| a.mode),
+            Some(RunMode::Repl)
+        );
+        assert_eq!(
+            parse_args(["--login".into(), "-i".into()])
+                .ok()
+                .map(|a| a.mode),
+            Some(RunMode::Repl)
+        );
+        assert_eq!(
+            parse_args(["-ilc".into(), "echo ok".into()])
+                .ok()
+                .map(|a| a.mode),
+            Some(RunMode::Command {
+                source: "echo ok".into(),
+                args: Vec::new()
+            })
+        );
+        assert_eq!(
+            parse_args(["-flc".into(), "true".into()])
+                .ok()
+                .map(|a| a.no_config),
+            Some(true)
+        );
     }
 }
