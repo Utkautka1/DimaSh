@@ -1,0 +1,87 @@
+name: Bug Report
+description: Сообщить об ошибке или некорректном поведении в dimash
+title: "[bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за баг-репорт! Пожалуйста, заполните поля ниже — это поможет быстрее воспроизвести проблему.
+        **Важно:** если вы нашли уязвимость безопасности, не создавайте публичный issue — следуйте инструкциям в [`SECURITY.md`](../../SECURITY.md).
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Описание проблемы
+      description: Кратко опишите, что пошло не так.
+      placeholder: Например, после команды `cd` в истории не появляется последняя запись...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги для воспроизведения
+      description: Минимальная последовательность действий или команд.
+      placeholder: |
+        1. Запустить `dimash --no-config`
+        2. Выполнить `...`
+        3. Увидеть ошибку
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидаемое поведение
+      description: Что должно было произойти.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Фактическое поведение
+      description: Что произошло на самом деле (вставьте вывод, код ошибки `E0101`–`E0109` или exit code).
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Затронутый крейт / подсистема
+      options:
+        - dimash-syntax
+        - dimash-eval
+        - dimash-runtime
+        - dimash-data
+        - dimash-context
+        - dimash-history
+        - dimash-line
+        - dimash-lua
+        - dimash-cli
+        - Не уверен(а)
+    validations:
+      required: false
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Окружение
+      description: Укажите версию dimash/коммит, Linux-дистрибутив, ядро и терминал.
+      placeholder: |
+        - dimash: (вывод `dimash --version` или хэш коммита)
+        - OS / kernel: (вывод `uname -a`)
+        - Terminal: (Ghostty / Alacritty / Kitty / DimaSter / tmux / SSH)
+        - Rust: (вывод `rustc --version`, если собирали сами)
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Логи / снапшот инцидента / скриншоты
+      description: Приложите релевантный вывод или отчёт `report export` (убедитесь, что в нём нет секретов).
+      render: shell
+    validations:
+      required: false

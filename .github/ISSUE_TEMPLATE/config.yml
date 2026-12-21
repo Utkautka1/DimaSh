@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Сообщить об уязвимости безопасности
+    url: https://github.com/Utkautka1/DimaSh/security/advisories/new
+    about: Приватная отправка уязвимостей (не создавайте публичный issue).
+  - name: Документация и руководство по вкладу
+    url: https://github.com/Utkautka1/DimaSh/blob/main/CONTRIBUTING.ru.md
+    about: Ознакомьтесь с правилами разработки, архитектурой и сборкой.
+  - name: Вопросы и обсуждения (Discussions)
+    url: https://github.com/Utkautka1/DimaSh/discussions
+    about: Задайте вопрос, поделитесь идеей или обсудите dimash.

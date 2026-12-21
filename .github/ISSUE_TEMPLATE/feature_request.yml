@@ -1,0 +1,53 @@
+name: Feature Request
+description: Предложить новую возможность или улучшение для dimash
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за идею! Учитывайте ключевые ограничения `dimash`:
+        **0 внешних зависимостей (crates.io)**, `#![forbid(unsafe_code)]` вне `dimash-runtime` / `dimash-line` и фокус на предсказуемость и скорость.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую проблему это решает?
+      description: Опишите сценарий, в котором сейчас неудобно или не хватает функциональности.
+      placeholder: Я хочу..., но сейчас приходится...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Предлагаемое решение
+      description: Как, по-вашему, это должно работать (синтаксис, CLI-флаг, builtin, Lua API)?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Рассмотренные альтернативы
+      description: Можно ли решить задачу через существующий Lua-слой, `/bin/sh`-мост или встроенные операторы?
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Затронутый крейт / подсистема
+      options:
+        - dimash-syntax
+        - dimash-eval
+        - dimash-runtime
+        - dimash-data
+        - dimash-context
+        - dimash-history
+        - dimash-line
+        - dimash-lua
+        - dimash-cli
+        - Документация / CI
+    validations:
+      required: false
