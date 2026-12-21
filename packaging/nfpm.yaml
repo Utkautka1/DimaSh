@@ -20,14 +20,3 @@ contents:
   - src: ./CHANGELOG.md
     dst: /usr/share/doc/dimash/CHANGELOG.md
     type: doc
-
-overrides:
-  deb:
-    arch: "amd64"
-  rpm:
-    arch: "x86_64"
-  archlinux:
-    arch: "x86_64"
-    packager: "Utkautka1 <https://github.com/Utkautka1/DimaSh>"
-  apk:
-    arch: "x86_64"
