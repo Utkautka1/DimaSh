@@ -485,28 +485,52 @@ fn render_prompt(context: &dimash_line::PromptContext, session: &ShellSession) -
     format_colored_default_prompt(context)
 }
 
-/// Красивый ANSI-промпт по умолчанию в духе fish/zsh (Lua PromptProvider перекрывает его).
+/// Красивый промпт по умолчанию с Nerd Font иконками и git-веткой (без spawn `git`).
 fn format_colored_default_prompt(ctx: &dimash_line::PromptContext) -> String {
     if ctx.multiline {
-        return "\x1b[90m...>\x1b[0m ".to_string();
+        return "\x1b[90m...❯\x1b[0m ".to_string();
     }
     let cwd = format_short_cwd(&ctx.cwd);
-    let ctx_color = if ctx.is_prod { "1;31" } else { "36" };
-    let prod = if ctx.is_prod { "!" } else { "" };
-    let err = if ctx.last_exit_code == 0 {
-        ""
-    } else {
-        " \x1b[31m[err]\x1b[0m"
-    };
+    let git_part = read_git_branch(&ctx.cwd)
+        .map(|branch| format!(" \x1b[33m\u{e0a0} {branch}\x1b[0m"))
+        .unwrap_or_default();
+    let badge = format_prompt_badge(ctx);
     let arrow = if ctx.last_exit_code == 0 {
-        "\x1b[32m>\x1b[0m"
+        "\x1b[1;32m\u{276f}\x1b[0m"
     } else {
-        "\x1b[31m>\x1b[0m"
+        "\x1b[1;31m\u{2717} \u{276f}\x1b[0m"
     };
-    format!(
-        "\x1b[{ctx_color}m[{}{prod}]\x1b[0m \x1b[1;34m{cwd}\x1b[0m{err}{arrow} ",
-        ctx.context_name
-    )
+    format!("{badge} \x1b[1;34m\u{f07b} {cwd}\x1b[0m{git_part} {arrow} ")
+}
+
+fn format_prompt_badge(ctx: &dimash_line::PromptContext) -> String {
+    if ctx.is_prod {
+        return format!("\x1b[1;31m[\u{f071} {}!]\x1b[0m", ctx.context_name);
+    }
+    let user = std::env::var("USER").unwrap_or_else(|_| ctx.context_name.clone());
+    format!("\x1b[36m\u{f007} {user}\x1b[0m")
+}
+
+/// Читает текущую git-ветку напрямую из `.git/HEAD` без запуска внешнего процесса.
+fn read_git_branch(start: &std::path::Path) -> Option<String> {
+    let mut dir = start;
+    loop {
+        let head_path = dir.join(".git/HEAD");
+        if let Ok(content) = std::fs::read_to_string(&head_path) {
+            return parse_git_head(content.trim());
+        }
+        dir = dir.parent()?;
+    }
+}
+
+fn parse_git_head(head: &str) -> Option<String> {
+    if let Some(branch) = head.strip_prefix("ref: refs/heads/") {
+        return (!branch.is_empty()).then(|| branch.to_owned());
+    }
+    if head.len() >= 7 && head.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return Some(head[..7].to_owned());
+    }
+    None
 }
 
 fn format_short_cwd(cwd: &std::path::Path) -> String {
@@ -635,6 +659,19 @@ mod tests {
             &history
         ));
         assert_eq!(buffer.as_str(), "git status");
+    }
+
+    #[test]
+    fn parses_git_head_branch_and_detached_commit() {
+        assert_eq!(
+            parse_git_head("ref: refs/heads/main"),
+            Some("main".to_owned())
+        );
+        assert_eq!(
+            parse_git_head("8b26823abcdef0123456789"),
+            Some("8b26823".to_owned())
+        );
+        assert_eq!(parse_git_head("invalid"), None);
     }
 
     #[test]
