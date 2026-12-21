@@ -165,6 +165,9 @@ fn read_line(
     session: &ShellSession,
 ) -> Option<Option<String>> {
     let mut state = LineReadState::new(session, status, duration_ms);
+    if let Ok(cwd) = std::env::current_dir() {
+        osc::emit(&osc::cwd_seq(&cwd));
+    }
     osc::emit(osc::prompt_start_seq());
     if !state.prompt_header.is_empty() {
         write_raw_bytes(state.prompt_header.as_bytes());

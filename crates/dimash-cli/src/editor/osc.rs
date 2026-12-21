@@ -10,6 +10,24 @@ pub const fn prompt_start_seq() -> &'static str {
     "\x1b]133;A\x07"
 }
 
+/// Формирует `OSC 7` с текущим каталогом для вкладок, сплитов и `Ctrl+клик` в DimaSter.
+pub fn cwd_seq(cwd: &std::path::Path) -> String {
+    let encoded = percent_encode_path(&cwd.to_string_lossy());
+    format!("\x1b]7;file://localhost{encoded}\x07")
+}
+
+fn percent_encode_path(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for byte in path.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'-' | b'_' | b'.' | b'~') {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
 /// Формирует `OSC 633;E;<cmd>` + `OSC 133;C` перед выполнением команды.
 pub fn preexec_seq(command: &str) -> String {
     let clean = sanitize_osc_text(command);
@@ -58,5 +76,13 @@ mod tests {
     fn sanitizes_control_and_semicolon_bytes_in_preexec() {
         let dirty = "echo\x07\x1b;id\n";
         assert_eq!(sanitize_osc_text(dirty), "echo   id ");
+    }
+
+    #[test]
+    fn formats_osc_7_with_percent_encoding() {
+        let seq = cwd_seq(std::path::Path::new("/home/u/Рабочий стол"));
+        assert!(seq.starts_with("\x1b]7;file://localhost/home/u/"));
+        assert!(seq.contains("%20"));
+        assert!(seq.ends_with('\x07'));
     }
 }
