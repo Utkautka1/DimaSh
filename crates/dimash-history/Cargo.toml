@@ -1,0 +1,15 @@
+[package]
+name = "dimash-history"
+description = "Structured append-only JSONL history, search, incident snapshots and secret masking for dimash"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+dimash-data = { path = "../dimash-data" }
+
+[lints]
+workspace = true
