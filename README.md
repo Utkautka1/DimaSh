@@ -11,13 +11,23 @@
   <img alt="Rust 1.85+" src="https://img.shields.io/badge/Rust-1.85%2B-orange?style=for-the-badge&logo=rust" />
   <img alt="Linux" src="https://img.shields.io/badge/Platform-Linux-22c55e?style=for-the-badge&logo=linux&logoColor=white" />
   <img alt="Zero Deps" src="https://img.shields.io/badge/External_Crates-0-38bdf8?style=for-the-badge" />
-  <img alt="Cold Start" src="https://img.shields.io/badge/Cold_Start-1.27_ms-818cf8?style=for-the-badge" />
-  <img alt="VmRSS" src="https://img.shields.io/badge/Idle_RSS-3.54_MB-c084fc?style=for-the-badge" />
+  <img alt="Cold Start" src="https://img.shields.io/badge/Cold_Start-1.29_ms-818cf8?style=for-the-badge" />
+  <img alt="VmRSS" src="https://img.shields.io/badge/Idle_RSS-3.71_MB-c084fc?style=for-the-badge" />
   <img alt="License" src="https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-64748b?style=for-the-badge" />
 </p>
 
 <p align="center">
-  <b>English</b> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a> &nbsp;|&nbsp; <a href="#live-demo">Demo</a> &nbsp;|&nbsp; <a href="#benchmarks">Benchmarks</a> &nbsp;|&nbsp; <a href="#installation">Install</a> &nbsp;|&nbsp; <a href="#interactive-features">Features</a> &nbsp;|&nbsp; <a href="docs/README.md">Docs</a>
+  <b>English</b> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a>
+  <br><br>
+  <a href="#live-demo">Demo</a> &nbsp;|&nbsp;
+  <a href="#benchmarks">Benchmarks</a> &nbsp;|&nbsp;
+  <a href="#installation">Install</a> &nbsp;|&nbsp;
+  <a href="#interactive-features">Features</a> &nbsp;|&nbsp;
+  <a href="docs/README.md">Docs</a> &nbsp;|&nbsp;
+  <a href="CONTRIBUTING.md">Contributing</a> &nbsp;|&nbsp;
+  <a href="ACCESSIBILITY.md">Accessibility</a> &nbsp;|&nbsp;
+  <a href="CODE_OF_CONDUCT.md">Code of Conduct</a> &nbsp;|&nbsp;
+  <a href="SECURITY.md">Security</a>
 </p>
 
 ---
@@ -65,7 +75,7 @@ All media below is recorded in a clean, isolated temporary session with **zero p
 
 Traditional shells accumulate decades of implicit word splitting, silent failures, fragile plugin managers, and slow startup scripts. **`dimash`** starts clean — combining the best ergonomics of **Fish**, **Zsh**, **Nushell**, **Zoxide**, and **Atuin** in one self-contained Rust binary with **0 crates from crates.io**.
 
-- **Fast out of the box:** `1.27 ms` median cold start, `3.37 ms` pipeline execution (**#1 fastest** among `sh`, `bash`, `zsh`, `fish`), `3.54 MB` idle RSS.
+- **Fast out of the box:** `1.29 ms` median cold start, `3.38 ms` pipeline execution (**#1 fastest** among `sh`, `bash`, `zsh`, `fish`), `3.71 MB` idle RSS.
 - **Zero-config ergonomics:** live syntax highlighting, path underline, ghost-text autosuggestions, Fish abbreviations (`abbr`), built-in `z` frecency jumper, interactive `Ctrl-R` history search, and icon-enabled `ls`.
 - **Safe by construction:** `#![forbid(unsafe_code)]` across 7 of 9 crates, `0` `unwrap()`/`expect()`/`panic!()` in production code, static AST `GuardEngine`, and FIPS 180-4 SHA-256 `TrustStore` for project configs.
 - **100% Lua-customizable:** embedded native Rust Lua bytecode VM with watchdog and cycle collector — no external C library required.
@@ -197,7 +207,7 @@ if $name == "world" {
 try {
   false
 } catch err {
-  echo "caught exit code"
+  echo "caught error: $err"
 }
 
 # Classic pipelines & redirects
@@ -303,4 +313,4 @@ Full documentation map: [`docs/README.md`](docs/README.md) &bull; CLI guide: [`d
 
 ## License
 
-Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE) at your option.
+Dual-licensed under MIT or Apache-2.0 at your option. See [LICENSE](LICENSE) for details.
