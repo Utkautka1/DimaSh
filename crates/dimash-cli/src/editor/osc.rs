@@ -100,5 +100,4 @@ mod tests {
             "\x1b]8;;https://example.com/ path\x1b\\open\x1b]8;;\x1b\\"
         );
     }
-
 }
