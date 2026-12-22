@@ -1,5 +1,6 @@
 //! POSIX-редактор интерактивного ввода на основе `dimash-line`.
 
+mod dimaster_history;
 mod features;
 mod osc;
 
@@ -17,6 +18,7 @@ use dimash_line::{
 use dimash_runtime::BuiltinRegistry;
 use dimash_syntax::{ParseStatus, parse_source};
 
+use self::dimaster_history::{HistoryChoice, open_dimaster_history, record_dimaster_history};
 use self::features::{
     AbbrTable, SearchOverlay, maybe_run_dimaster_startup_fetch, next_suggestion_word,
     resolve_z_target, underline_existing_paths,
@@ -75,26 +77,42 @@ fn input_loop(raw: &mut RawModeGuard<'_, UnixTerminalBackend>, session: &mut She
     let mut pending = VecDeque::new();
     let mut last_status = 0u8;
     let mut last_duration_ms = 0u64;
+    let session_id = new_session_id();
     loop {
         match read_line(
-            raw.backend_mut(),
+            raw,
             &mut decoder,
             &mut keymap,
             &mut pending,
             last_status,
             last_duration_ms,
+            &session_id,
             session,
         ) {
             None => return finish_eof(),
             Some(None) => write_raw_bytes(b"^C\r\n"),
             Some(Some(line)) => {
-                match submit_line(raw, session, &line, &mut last_status, &mut last_duration_ms) {
+                match submit_line(
+                    raw,
+                    session,
+                    &line,
+                    &mut last_status,
+                    &mut last_duration_ms,
+                    &session_id,
+                ) {
                     Some(exit_code) => return exit_code,
                     None => continue,
                 }
             }
         }
     }
+}
+
+fn new_session_id() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    format!("dimash-{}-{secs}", std::process::id())
 }
 
 fn finish_eof() -> u8 {
@@ -108,6 +126,7 @@ fn submit_line(
     line: &str,
     last_status: &mut u8,
     last_duration_ms: &mut u64,
+    session_id: &str,
 ) -> Option<u8> {
     write_raw_bytes(b"\r\n");
     if line.trim().is_empty() {
@@ -121,6 +140,7 @@ fn submit_line(
     let started = std::time::Instant::now();
     *last_status = session.execute(&command, "<repl>", &mut TerminalPrompter(raw.backend_mut()));
     *last_duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    record_dimaster_history(&command, *last_status, *last_duration_ms, session_id);
     osc::emit(&osc::postexec_seq(*last_status));
     if session.take_exit_request() {
         return Some(*last_status);
@@ -155,13 +175,15 @@ fn write_raw_bytes(bytes: &[u8]) {
     let _ = io::stdout().flush();
 }
 
+#[allow(clippy::too_many_arguments)]
 fn read_line(
-    backend: &mut UnixTerminalBackend,
+    raw: &mut RawModeGuard<'_, UnixTerminalBackend>,
     decoder: &mut KeyDecoder,
     keymap: &mut Keymap,
     pending: &mut VecDeque<KeyEvent>,
     status: u8,
     duration_ms: u64,
+    session_id: &str,
     session: &ShellSession,
 ) -> Option<Option<String>> {
     let mut state = LineReadState::new(session, status, duration_ms);
@@ -175,10 +197,10 @@ fn read_line(
     loop {
         redraw(&mut state, status, session);
         if pending.is_empty() {
-            let events = read_events(backend, decoder)?;
+            let events = read_events(raw.backend_mut(), decoder)?;
             pending.extend(events);
         }
-        if let Some(line) = handle_events(pending, keymap, &mut state, session) {
+        if let Some(line) = handle_events(raw, pending, keymap, &mut state, session_id, session) {
             return Some(line);
         }
     }
@@ -269,13 +291,15 @@ fn is_executable_file(path: &std::path::Path) -> bool {
 }
 
 fn handle_events(
+    raw: &mut RawModeGuard<'_, UnixTerminalBackend>,
     pending: &mut VecDeque<KeyEvent>,
     keymap: &mut Keymap,
     state: &mut LineReadState,
+    session_id: &str,
     session: &ShellSession,
 ) -> Option<Option<String>> {
     while let Some(event) = pending.pop_front() {
-        if let Some(line) = handle_event(event, keymap, state, session) {
+        if let Some(line) = handle_event(raw, event, keymap, state, session_id, session) {
             return Some(line);
         }
     }
@@ -292,9 +316,11 @@ fn read_events(
 }
 
 fn handle_event(
+    raw: &mut RawModeGuard<'_, UnixTerminalBackend>,
     event: KeyEvent,
     keymap: &mut Keymap,
     state: &mut LineReadState,
+    session_id: &str,
     session: &ShellSession,
 ) -> Option<Option<String>> {
     if state.search.is_some() {
@@ -302,9 +328,17 @@ fn handle_event(
         return None;
     }
     let action = resolve_action(&event, keymap, session);
-    if action == EditorAction::SearchReverse {
-        state.search = Some(SearchOverlay::open());
-        return None;
+    if matches!(
+        action,
+        EditorAction::SearchReverse | EditorAction::HistoryPrev
+    ) {
+        if let Some(choice) = open_dimaster_history(raw, state.buffer.as_str(), session_id) {
+            return apply_dimaster_history_choice(choice, state);
+        }
+        if action == EditorAction::SearchReverse {
+            state.search = Some(SearchOverlay::open());
+            return None;
+        }
     }
     if matches!(event.key, Key::Char(' ')) && state.abbrs.expand_in_place(&mut state.buffer) {
         state.buffer.insert_char(' ');
@@ -322,6 +356,23 @@ fn handle_event(
         }
     }
     finish_action(action, &mut state.buffer)
+}
+
+fn apply_dimaster_history_choice(
+    choice: HistoryChoice,
+    state: &mut LineReadState,
+) -> Option<Option<String>> {
+    match choice {
+        HistoryChoice::Run(cmd) => {
+            state.buffer.set_text(cmd.clone());
+            Some(Some(cmd))
+        }
+        HistoryChoice::Edit(cmd) => {
+            state.buffer.set_text(cmd);
+            None
+        }
+        HistoryChoice::Cancel => None,
+    }
 }
 
 fn handle_search_event(event: KeyEvent, state: &mut LineReadState) {
@@ -410,10 +461,17 @@ fn autosuggest_suffix<'a>(prefix: &str, history: &'a [String]) -> Option<&'a str
     if prefix.is_empty() || prefix.contains('\n') {
         return None;
     }
+    // Пропускаем многострочные записи истории, чтобы серая подсказка не
+    // переводила курсор на новую строку и не ломала перерисовку.
     history
         .iter()
         .rev()
-        .find(|entry| entry.starts_with(prefix) && entry.as_str() != prefix)
+        .find(|entry| {
+            !entry.contains('\n')
+                && !entry.contains('\r')
+                && entry.starts_with(prefix)
+                && entry.as_str() != prefix
+        })
         .map(|entry| &entry[prefix.len()..])
 }
 
@@ -722,6 +780,7 @@ fn format_redraw_frame(
     frame.push_str("\r\x1b[J");
     frame.push_str(prompt);
     frame.push_str(&rendered);
+    let ghost = ghost.split(['\n', '\r']).next().unwrap_or("");
     if !ghost.is_empty() {
         frame.push_str("\x1b[90m");
         frame.push_str(ghost);
@@ -889,6 +948,15 @@ mod tests {
             frame,
             "\x1b[1A\r\x1b[J\x1b[32m> \x1b[0mecho hi\r\nwhich dimash\x1b[1A\r\x1b[6C"
         );
+    }
+
+    #[test]
+    fn autosuggest_skips_multiline_history_entries() {
+        let history = vec![
+            "ls -la".to_owned(),
+            "ls -l /home/u/.local/bin/dimash\nwhich dimash".to_owned(),
+        ];
+        assert_eq!(autosuggest_suffix("ls", &history), Some(" -la"));
     }
 
     #[test]
