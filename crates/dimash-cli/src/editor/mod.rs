@@ -190,6 +190,7 @@ struct LineReadState {
     history: Vec<String>,
     history_index: usize,
     continuation: bool,
+    rendered_cursor_row: usize,
     lookup: CommandLookup,
     highlighter: Highlighter,
     abbrs: AbbrTable,
@@ -211,6 +212,7 @@ impl LineReadState {
             history,
             history_index,
             continuation: false,
+            rendered_cursor_row: 0,
             lookup: CommandLookup::new(),
             highlighter: Highlighter::default(),
             abbrs: AbbrTable::default(),
@@ -574,7 +576,15 @@ fn redraw(state: &mut LineReadState, status: u8, session: &ShellSession) {
     } else {
         ""
     };
-    let frame = format_redraw_frame(prompt, text, &highlighted, state.buffer.cursor(), ghost);
+    let (frame, next_cursor_row) = format_redraw_frame(
+        prompt,
+        text,
+        &highlighted,
+        state.buffer.cursor(),
+        ghost,
+        state.rendered_cursor_row,
+    );
+    state.rendered_cursor_row = next_cursor_row;
     write_raw_bytes(frame.as_bytes());
 }
 
@@ -692,35 +702,91 @@ fn format_short_cwd(cwd: &std::path::Path) -> String {
     cwd.display().to_string()
 }
 
-/// Формирует ANSI-кадр с подсветкой, ghost-подсказкой и возвращает курсор на позицию буфера.
+/// Формирует ANSI-кадр с полной очисткой многострочного ввода и возвращает
+/// строку курсора относительно начала активного блока.
 fn format_redraw_frame(
     prompt: &str,
     plain_text: &str,
     rendered_text: &str,
     cursor_byte: usize,
     ghost: &str,
-) -> String {
+    prev_cursor_row: usize,
+) -> (String, usize) {
     let rendered = rendered_text.replace('\n', "\r\n");
-    let mut frame = format!("\r\x1b[2K{prompt}{rendered}");
+    let mut frame = String::new();
+    // Поднимаемся на первую строку прошлого кадра и чистим всё ниже, чтобы
+    // многострочная вставка не дублировала строки при каждой перерисовке.
+    if prev_cursor_row > 0 {
+        frame.push_str(&format!("\x1b[{prev_cursor_row}A"));
+    }
+    frame.push_str("\r\x1b[J");
+    frame.push_str(prompt);
+    frame.push_str(&rendered);
     if !ghost.is_empty() {
         frame.push_str("\x1b[90m");
         frame.push_str(ghost);
         frame.push_str("\x1b[0m");
     }
-    let back = cursor_backward_chars(plain_text, cursor_byte) + ghost.chars().count();
-    if back > 0 {
-        frame.push_str(&format!("\x1b[{back}D"));
-    }
-    frame
+    let cursor_row = append_cursor_position(&mut frame, prompt, plain_text, cursor_byte, ghost);
+    (frame, cursor_row)
 }
 
-fn cursor_backward_chars(text: &str, cursor_byte: usize) -> usize {
+fn append_cursor_position(
+    frame: &mut String,
+    prompt: &str,
+    text: &str,
+    cursor_byte: usize,
+    ghost: &str,
+) -> usize {
     let clamped = cursor_byte.min(text.len());
-    let tail = &text[clamped..];
-    if tail.contains('\n') {
-        return 0;
+    let before = &text[..clamped];
+    let after = &text[clamped..];
+    let cursor_row = before.matches('\n').count();
+    let rows_after = after.matches('\n').count();
+    if rows_after == 0 {
+        let back = after.chars().count() + ghost.chars().count();
+        if back > 0 {
+            frame.push_str(&format!("\x1b[{back}D"));
+        }
+        return cursor_row;
     }
-    tail.chars().count()
+    frame.push_str(&format!("\x1b[{rows_after}A\r"));
+    let col = cursor_line_col(prompt, before, cursor_row);
+    if col > 0 {
+        frame.push_str(&format!("\x1b[{col}C"));
+    }
+    cursor_row
+}
+
+fn cursor_line_col(prompt: &str, before_cursor: &str, cursor_row: usize) -> usize {
+    let line_slice = before_cursor
+        .rsplit_once('\n')
+        .map_or(before_cursor, |(_, tail)| tail);
+    let prefix_width = if cursor_row == 0 {
+        visible_ansi_width(prompt)
+    } else {
+        0
+    };
+    prefix_width + line_slice.chars().count()
+}
+
+fn visible_ansi_width(text: &str) -> usize {
+    let mut width = 0usize;
+    let mut in_escape = false;
+    for ch in text.chars() {
+        if in_escape {
+            if ch.is_ascii_alphabetic() {
+                in_escape = false;
+            }
+            continue;
+        }
+        if ch == '\x1b' {
+            in_escape = true;
+            continue;
+        }
+        width += 1;
+    }
+    width
 }
 
 struct TerminalPrompter<'a>(&'a mut UnixTerminalBackend);
@@ -749,50 +815,80 @@ mod tests {
         let mut buffer = LineBuffer::from_text("echo hello");
         assert!(buffer.move_left());
         assert!(buffer.move_left());
-        let frame = format_redraw_frame(
+        let (frame, row) = format_redraw_frame(
             "[default] ~> ",
             buffer.as_str(),
             buffer.as_str(),
             buffer.cursor(),
             "",
+            0,
         );
-        assert_eq!(frame, "\r\x1b[2K[default] ~> echo hello\x1b[2D");
+        assert_eq!(row, 0);
+        assert_eq!(frame, "\r\x1b[J[default] ~> echo hello\x1b[2D");
     }
 
     #[test]
     fn redraw_frame_handles_cyrillic_and_end_cursor() {
         let mut buffer = LineBuffer::from_text("привет");
-        let end_frame = format_redraw_frame(
+        let (end_frame, row) = format_redraw_frame(
             "[default] ~> ",
             buffer.as_str(),
             buffer.as_str(),
             buffer.cursor(),
             "",
+            0,
         );
-        assert_eq!(end_frame, "\r\x1b[2K[default] ~> привет");
+        assert_eq!(row, 0);
+        assert_eq!(end_frame, "\r\x1b[J[default] ~> привет");
 
         buffer.move_home();
-        let home_frame = format_redraw_frame(
+        let (home_frame, row) = format_redraw_frame(
             "[default] ~> ",
             buffer.as_str(),
             buffer.as_str(),
             buffer.cursor(),
             "",
+            0,
         );
-        assert_eq!(home_frame, "\r\x1b[2K[default] ~> привет\x1b[6D");
+        assert_eq!(row, 0);
+        assert_eq!(home_frame, "\r\x1b[J[default] ~> привет\x1b[6D");
     }
 
     #[test]
     fn redraw_frame_renders_ghost_autosuggestion_and_repositions_cursor() {
         let buffer = LineBuffer::from_text("git st");
-        let frame = format_redraw_frame(
+        let (frame, row) = format_redraw_frame(
             "> ",
             buffer.as_str(),
             buffer.as_str(),
             buffer.cursor(),
             "atus",
+            0,
         );
-        assert_eq!(frame, "\r\x1b[2K> git st\x1b[90matus\x1b[0m\x1b[4D");
+        assert_eq!(row, 0);
+        assert_eq!(frame, "\r\x1b[J> git st\x1b[90matus\x1b[0m\x1b[4D");
+    }
+
+    #[test]
+    fn redraw_frame_clears_previous_multiline_block_and_tracks_cursor_row() {
+        let text = "ls -l /home/u/.local/bin/dimash\nwhich dimash";
+        let (frame, row) = format_redraw_frame("> ", text, text, text.len(), "", 1);
+        assert_eq!(row, 1);
+        assert_eq!(
+            frame,
+            "\x1b[1A\r\x1b[J> ls -l /home/u/.local/bin/dimash\r\nwhich dimash"
+        );
+    }
+
+    #[test]
+    fn redraw_frame_positions_cursor_inside_first_line_of_multiline_input() {
+        let text = "echo hi\nwhich dimash";
+        let (frame, row) = format_redraw_frame("\x1b[32m> \x1b[0m", text, text, 4, "", 1);
+        assert_eq!(row, 0);
+        assert_eq!(
+            frame,
+            "\x1b[1A\r\x1b[J\x1b[32m> \x1b[0mecho hi\r\nwhich dimash\x1b[1A\r\x1b[6C"
+        );
     }
 
     #[test]
