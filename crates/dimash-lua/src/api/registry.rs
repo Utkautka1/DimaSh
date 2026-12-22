@@ -95,6 +95,7 @@ impl HookRegistry {
             &["operator", "format_table", "compare", "bridge_format"],
             &self.hooks,
         );
+        super::ecosystem::install_ecosystem_namespace(&mut root);
         lock_recover(&self.vm).set_global("dimash", LuaValue::Table(shared_table(root)));
     }
 
@@ -164,6 +165,12 @@ impl HookRegistry {
             .map(TimeoutConfig::with_duration)
             .unwrap_or_else(TimeoutConfig::disabled);
         self.set_timeout(timeout);
+    }
+
+    /// Читает верхнеуровневое поле таблицы `dimash`.
+    pub(crate) fn root_field(&self, name: &str) -> Option<LuaValue> {
+        let vm = lock_recover(&self.vm);
+        table_field(&vm.get_global("dimash"), name)
     }
 
     /// Читает скалярную настройку из `dimash.config`.

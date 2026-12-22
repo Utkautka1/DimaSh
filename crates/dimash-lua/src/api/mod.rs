@@ -3,6 +3,9 @@
 //! Реализация отделяет регистрацию Lua-функций от адаптеров отдельных
 //! подсистем, поэтому конфиг может менять хуки без повторной компиляции.
 
+mod ecosystem;
+pub use ecosystem::{ECOSYSTEM_MODULE_KEYS, LuaEcosystemConfig, read_ecosystem_config};
+
 mod eval_runtime;
 mod registry;
 
