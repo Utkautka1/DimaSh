@@ -4,6 +4,8 @@ mod dimaster_history;
 mod features;
 mod osc;
 
+pub use self::osc::hyperlink_seq;
+
 use std::collections::{HashMap, VecDeque};
 use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -19,9 +21,10 @@ use dimash_runtime::BuiltinRegistry;
 use dimash_syntax::{ParseStatus, parse_source};
 
 use self::dimaster_history::{HistoryChoice, open_dimaster_history, record_dimaster_history};
+pub(crate) use self::features::resolve_z_target;
 use self::features::{
     AbbrTable, SearchOverlay, maybe_run_dimaster_startup_fetch, next_suggestion_word,
-    resolve_z_target, underline_existing_paths,
+    underline_existing_paths,
 };
 use crate::runner::ShellSession;
 
@@ -54,6 +57,7 @@ fn repl_loop(no_config: bool) -> u8 {
     let mut session = ShellSession::new(no_config);
     session.set_record_history(true);
     session.set_interactive_colors(true);
+    session.enable_ecosystem();
     let mut backend = UnixTerminalBackend::stdio();
     let mut raw = match RawModeGuard::enter(&mut backend) {
         Ok(guard) => guard,
@@ -133,15 +137,26 @@ fn submit_line(
         return None;
     }
     write_raw_bytes(b"\r\n");
-    let command = rewrite_z_command(line, &session.history_entries());
+    let caps = session.ecosystem().clone();
+    let command = rewrite_z_command(line, &session.history_entries(), &caps);
+    if let Some(hint) = crate::ecosystem::trash_hint_for_command(&command, &caps) {
+        eprintln!("\x1b[33m{hint}\x1b[0m");
+    }
     write_raw_bytes(BRACKETED_PASTE_DISABLE.as_bytes());
     let _ = raw.restore();
-    osc::emit(&osc::preexec_seq(&command));
+    let use_osc = caps.has(crate::ecosystem::EcosystemModule::Osc);
+    if use_osc {
+        osc::emit(&osc::preexec_seq(&command));
+    }
     let started = std::time::Instant::now();
     *last_status = session.execute(&command, "<repl>", &mut TerminalPrompter(raw.backend_mut()));
     *last_duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    record_dimaster_history(&command, *last_status, *last_duration_ms, session_id);
-    osc::emit(&osc::postexec_seq(*last_status));
+    if caps.has(crate::ecosystem::EcosystemModule::History) {
+        record_dimaster_history(&command, *last_status, *last_duration_ms, session_id);
+    }
+    if use_osc {
+        osc::emit(&osc::postexec_seq(*last_status));
+    }
     if session.take_exit_request() {
         return Some(*last_status);
     }
@@ -153,8 +168,12 @@ fn submit_line(
     None
 }
 
-/// Поддержка встроенного `z [query]` (zoxide-подобный прыжок поверх `history.jsonl`).
-fn rewrite_z_command(line: &str, history: &[HistoryEntry]) -> String {
+/// Поддержка встроенного `z [query]` (`dimaster jump` с fallback на `history.jsonl`).
+fn rewrite_z_command(
+    line: &str,
+    history: &[HistoryEntry],
+    caps: &crate::ecosystem::EcosystemCaps,
+) -> String {
     let trimmed = line.trim();
     let arg = if trimmed == "z" {
         ""
@@ -163,7 +182,7 @@ fn rewrite_z_command(line: &str, history: &[HistoryEntry]) -> String {
     } else {
         return line.to_owned();
     };
-    let Some(target) = resolve_z_target(arg, history) else {
+    let Some(target) = crate::ecosystem::resolve_z_with_ecosystem(arg, history, caps) else {
         return line.to_owned();
     };
     let escaped = target.display().to_string().replace('\'', "'\\''");
@@ -187,10 +206,15 @@ fn read_line(
     session: &ShellSession,
 ) -> Option<Option<String>> {
     let mut state = LineReadState::new(session, status, duration_ms);
-    if let Ok(cwd) = std::env::current_dir() {
-        osc::emit(&osc::cwd_seq(&cwd));
+    if session
+        .ecosystem()
+        .has(crate::ecosystem::EcosystemModule::Osc)
+    {
+        if let Ok(cwd) = std::env::current_dir() {
+            osc::emit(&osc::cwd_seq(&cwd));
+        }
+        osc::emit(osc::prompt_start_seq());
     }
-    osc::emit(osc::prompt_start_seq());
     if !state.prompt_header.is_empty() {
         write_raw_bytes(state.prompt_header.as_bytes());
     }
@@ -332,7 +356,11 @@ fn handle_event(
         action,
         EditorAction::SearchReverse | EditorAction::HistoryPrev
     ) {
-        if let Some(choice) = open_dimaster_history(raw, state.buffer.as_str(), session_id) {
+        if session
+            .ecosystem()
+            .has(crate::ecosystem::EcosystemModule::History)
+            && let Some(choice) = open_dimaster_history(raw, state.buffer.as_str(), session_id)
+        {
             return apply_dimaster_history_choice(choice, state);
         }
         if action == EditorAction::SearchReverse {

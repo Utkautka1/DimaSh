@@ -39,6 +39,7 @@ pub struct ProcessExecutor<H, M> {
     exit_status: Option<i32>,
     session_exit_status: Option<i32>,
     interactive_colors: bool,
+    ecosystem: crate::ecosystem::EcosystemCaps,
     last_exit_code: i32,
     last_stdout: Vec<u8>,
     last_stderr: Vec<u8>,
@@ -436,6 +437,7 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
             exit_status: None,
             session_exit_status: None,
             interactive_colors: false,
+            ecosystem: crate::ecosystem::EcosystemCaps::disabled(),
             last_exit_code: 0,
             last_stdout: Vec::new(),
             last_stderr: Vec::new(),
@@ -446,6 +448,11 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
     /// Включает автоматический `--color=auto` для `ls`, `grep` и `diff` в REPL.
     pub fn set_interactive_colors(&mut self, enabled: bool) {
         self.interactive_colors = enabled;
+    }
+
+    /// Подключает обнаруженные возможности `dimaster` для интерактивного запуска.
+    pub fn set_ecosystem_caps(&mut self, caps: crate::ecosystem::EcosystemCaps) {
+        self.ecosystem = caps;
     }
 
     /// Подключает Lua data operators, используя общий registry остальных hooks.
@@ -494,8 +501,16 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
         request: &CommandRequest,
     ) -> Result<CommandOutput, EvalError> {
         let output = data::execute(&request.args, &mut self.data_hooks).map_err(runtime_error)?;
-        let mut bytes = output.into_bytes();
-        bytes.push(b'\n');
+        let viewed = !request.capture_stdout
+            && self.interactive_colors
+            && crate::ecosystem::maybe_view_data(&output, "json", true, &self.ecosystem);
+        let bytes = if viewed {
+            Vec::new()
+        } else {
+            let mut buf = output.into_bytes();
+            buf.push(b'\n');
+            buf
+        };
         let (stdout, stderr) = self.write_builtin_output(request, bytes, Vec::new())?;
         self.last_exit_code = 0;
         self.last_stdout.clone_from(&stdout);
@@ -712,7 +727,7 @@ impl<H: RuntimeHooks, M: MetaPorts> CommandExecutor for ProcessExecutor<H, M> {
         if let Some(output) = self.execute_builtin(request)? {
             return Ok(output);
         }
-        let process = process_spec(request, self.interactive_colors)?;
+        let process = process_spec(request, self.interactive_colors, &self.ecosystem)?;
         if request.background {
             let launch = spawn_background(&process, &mut self.path_cache, &mut self.hooks)
                 .map_err(runtime_error)?;
@@ -785,13 +800,22 @@ impl<H: RuntimeHooks, M: MetaPorts> CommandExecutor for ProcessExecutor<H, M> {
 fn process_spec(
     request: &CommandRequest,
     interactive_colors: bool,
+    ecosystem: &crate::ecosystem::EcosystemCaps,
 ) -> Result<ProcessSpec, EvalError> {
-    let (name, args, extra_env) = pretty::resolve_interactive_command(
+    let (name, args, extra_env) = crate::ecosystem::resolve_ecosystem_command(
         &request.name,
         &request.args,
         request.capture_stdout,
-        interactive_colors,
-    );
+        ecosystem,
+    )
+    .unwrap_or_else(|| {
+        pretty::resolve_interactive_command(
+            &request.name,
+            &request.args,
+            request.capture_stdout,
+            interactive_colors,
+        )
+    });
     let mut spec = ProcessSpec::new(name, args);
     spec.env = request.env.clone();
     spec.env.extend(extra_env);

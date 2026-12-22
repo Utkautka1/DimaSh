@@ -26,6 +26,8 @@ pub struct ShellSession {
     record_history: bool,
     is_prod: bool,
     context_name: String,
+    ecosystem: crate::ecosystem::EcosystemCaps,
+    ecosystem_config: crate::ecosystem::EcosystemConfig,
     line_hooks: Option<dimash_lua::api::LuaLineHooks>,
     hint_provider: Option<dimash_lua::api::LuaHintProvider>,
 }
@@ -49,6 +51,7 @@ impl ShellSession {
             line_hooks,
             hint_provider,
         } = wiring;
+        let ecosystem_config = read_ecosystem_config(config.registry.as_ref());
         let evaluator = build_evaluator(config.env, runtime, meta, hooks, strict, data_hooks);
         Self {
             evaluator,
@@ -56,6 +59,8 @@ impl ShellSession {
             record_history: false,
             is_prod,
             context_name,
+            ecosystem: crate::ecosystem::EcosystemCaps::disabled(),
+            ecosystem_config,
             line_hooks,
             hint_provider,
         }
@@ -69,6 +74,23 @@ impl ShellSession {
     /// Включает автоматическую подсветку файлов/совпадений (`--color=auto`) в REPL.
     pub fn set_interactive_colors(&mut self, enabled: bool) {
         self.evaluator.executor.set_interactive_colors(enabled);
+    }
+
+    /// Выполняет однократное обнаружение `dimaster` и экспортирует `DIMASTER_SHELL`/`DIMASTER_CAPS`.
+    pub fn enable_ecosystem(&mut self) {
+        let caps = crate::ecosystem::EcosystemCaps::discover(self.ecosystem_config.clone());
+        for (key, value) in caps.session_env_pairs() {
+            self.evaluator
+                .scope
+                .export(key, Some(EvalValue::Str(value)));
+        }
+        self.evaluator.executor.set_ecosystem_caps(caps.clone());
+        self.ecosystem = caps;
+    }
+
+    /// Возвращает закэшированные возможности экосистемы текущей сессии.
+    pub const fn ecosystem(&self) -> &crate::ecosystem::EcosystemCaps {
+        &self.ecosystem
     }
 
     /// Разбирает, проверяет guard и исполняет одну программу в текущей сессии.
@@ -346,6 +368,22 @@ fn strict_errors(hooks: &EvalAdapter) -> bool {
     match hooks {
         EvalAdapter::Plain => true,
         EvalAdapter::Lua(lua) => lua.strict_errors_override().unwrap_or(true),
+    }
+}
+
+fn read_ecosystem_config(
+    registry: Option<&dimash_lua::api::HookRegistry>,
+) -> crate::ecosystem::EcosystemConfig {
+    let Some(registry) = registry else {
+        return crate::ecosystem::EcosystemConfig::default();
+    };
+    let lua = dimash_lua::api::read_ecosystem_config(registry);
+    crate::ecosystem::EcosystemConfig {
+        enabled: lua.enabled,
+        dimaster_bin: lua.dimaster_bin,
+        modules: lua.modules,
+        trash_policy: crate::ecosystem::TrashPolicy::parse(&lua.trash_policy),
+        fallbacks: lua.fallbacks,
     }
 }
 

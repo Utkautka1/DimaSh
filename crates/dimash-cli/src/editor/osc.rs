@@ -39,6 +39,12 @@ pub fn postexec_seq(exit_status: u8) -> String {
     format!("\x1b]133;D;{exit_status}\x07")
 }
 
+/// Формирует кликабельную гиперссылку `OSC 8` для DimaSter и совместимых терминалов.
+pub fn hyperlink_seq(url: &str, label: &str) -> String {
+    let clean_url = sanitize_osc_text(url);
+    format!("\x1b]8;;{clean_url}\x1b\\{label}\x1b]8;;\x1b\\")
+}
+
 /// Удаляет управляющие символы, чтобы пользовательская строка не подменила OSC.
 pub fn sanitize_osc_text(raw: &str) -> String {
     raw.chars()
@@ -84,5 +90,14 @@ mod tests {
         assert!(seq.starts_with("\x1b]7;file://localhost/home/u/"));
         assert!(seq.contains("%20"));
         assert!(seq.ends_with('\x07'));
+    }
+
+    #[test]
+    fn formats_osc_8_hyperlink_with_sanitized_url() {
+        let seq = hyperlink_seq("https://example.com/\x07path", "open");
+        assert_eq!(
+            seq,
+            "\x1b]8;;https://example.com/ path\x1b\\open\x1b]8;;\x1b\\"
+        );
     }
 }
