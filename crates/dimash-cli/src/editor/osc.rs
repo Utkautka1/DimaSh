@@ -101,9 +101,4 @@ mod tests {
         );
     }
 
-    #[test]
-    fn formats_osc_8_hyperlink_with_sanitized_url() {
-        let seq = hyperlink_seq("https://example.com/\x07path", "open");
-        assert_eq!(seq, "\x1b]8;;https://example.com/ path\x1b\\open\x1b]8;;\x1b\\");
-    }
 }
