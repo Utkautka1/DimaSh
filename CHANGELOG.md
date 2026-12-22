@@ -6,6 +6,11 @@
 ## [Unreleased]
 
 ### Added
+- **Экосистема `dimash` ↔ `dimaster` (`dimash-cli` / `dimash-lua`):**
+  - Единый слабосвязанный слой обнаружения возможностей [`crates/dimash-cli/src/ecosystem/`](crates/dimash-cli/src/ecosystem/) (`EcosystemCaps`): однократный поиск `dimaster` только в интерактивном REPL (нулевой overhead в `-c`, скриптах и `--no-config`), экспорт `DIMASTER_SHELL=dimash` и `DIMASTER_CAPS`.
+  - Lua API `dimash.ecosystem` (`enabled`, `dimaster_bin`, `trash_policy`, `modules.*`, `fallbacks.*`) в [`crates/dimash-lua/src/api/ecosystem.rs`](crates/dimash-lua/src/api/ecosystem.rs).
+  - Интеграция подкоманд `dimaster`: `jump` для `z` (с fallback на `resolve_z_target`), `view` для интерактивного вывода `data`, подсказки `trash` при опасном `rm`, обёртки `find`/`search`/`tree`/`list`/`show`/`changes`/`pack`/`unpack`/`docker`/`top`/`icat`, а также `OSC 8` (`hyperlink_seq`).
+  - Контракт взаимодействия зафиксирован в [`docs/ecosystem.md`](docs/ecosystem.md).
 - **Interactive UX (`dimash-cli` / `dimash-line`):**
   - Подсветка синтаксиса в реальном времени (`Highlighter`), подчёркивание существующих путей, ghost-подсказки из истории (`→` целиком, `Alt-→` / `Alt-F` по слову), интерактивный поиск `Ctrl-R` (`IncrementalSearch`) и встроенный `z` (frecency) поверх `history.jsonl`.
   - Авто-украшение CLI-команд в интерактивном REPL ([`wiring/pretty.rs`](crates/dimash-cli/src/wiring/pretty.rs)): `ls`/`tree` (`eza --icons=auto --group-directories-first --hyperlink`), `cat`/`less`/`man` (`bat`), `git -c color.ui=auto`, `vim`/`nvim`/`hx`/`helix`/`lazygit`/`lazydocker`/`k9s`/`btop`/`htop`/`yazi` (`COLORTERM=truecolor`, fallback `vim→nvim`, `hx↔helix`), `python→python3`, `pytest`/`rg`/`fd`/`grep`/`diff`/`dmesg`/`ip`/`jq`, `df -h`/`free -h`, `nano` (`DIMASTER_COLOR_NANO`).
