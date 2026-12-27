@@ -18,7 +18,10 @@ mod env;
 mod jobs;
 mod meta;
 mod nav;
+mod printf;
 mod status;
+
+pub use self::printf::{MAX_INLINE_PIPE_BYTES, format_printf};
 
 #[cfg(test)]
 mod tests;
@@ -200,6 +203,7 @@ impl BuiltinRegistry {
         handlers.insert("exit", status::cmd_exit);
         handlers.insert("true", status::cmd_true);
         handlers.insert("false", status::cmd_false);
+        handlers.insert("printf", printf::cmd_printf);
         handlers.insert("history", meta::cmd_history);
         handlers.insert("guard", meta::cmd_guard);
         handlers.insert("report", meta::cmd_report);

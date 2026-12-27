@@ -63,6 +63,8 @@ pub struct PipelineSpec {
     pub max_capture_bytes: usize,
     /// Включает ли конвейер строгий `pipefail` (первый/последний ненулевой код).
     pub pipefail: bool,
+    /// Предварительно сформированные данные для `stdin` первой стадии (без лишнего `fork`).
+    pub inline_stdin: Option<Vec<u8>>,
 }
 
 impl PipelineSpec {
@@ -74,6 +76,7 @@ impl PipelineSpec {
             capture_stderr: false,
             max_capture_bytes: DEFAULT_MAX_CAPTURE_BYTES,
             pipefail: true,
+            inline_stdin: None,
         }
     }
 }
@@ -147,7 +150,15 @@ fn spawn_all_stages(
     let total = spec.stages.len();
     let mut pids = Vec::with_capacity(total);
     let mut pgid: Option<i32> = None;
-    let mut prev_read: Option<OwnedFd> = None;
+    let mut prev_read: Option<OwnedFd> = match spec.inline_stdin.as_deref() {
+        Some(bytes) => {
+            let (r, w) = OwnedFd::pipe_cloexec()?;
+            let _ = w.write_all_epipe(bytes);
+            drop(w);
+            Some(r)
+        }
+        None => None,
+    };
     let mut capture_out_r: Option<OwnedFd> = None;
     // Вычисляем cwd и PATH один раз на весь конвейер вместо N сисколлов getcwd/getenv.
     let shared_cwd = if spec.stages.iter().any(|s| s.cwd.is_none()) {

@@ -27,8 +27,8 @@ pub mod signal;
 pub mod sys;
 
 pub use builtin::{
-    BuiltinContext, BuiltinEnv, BuiltinOutcome, BuiltinRegistry, InMemoryEnv, MetaPorts,
-    NoopMetaPorts,
+    BuiltinContext, BuiltinEnv, BuiltinOutcome, BuiltinRegistry, InMemoryEnv,
+    MAX_INLINE_PIPE_BYTES, MetaPorts, NoopMetaPorts, format_printf,
 };
 pub use error::{RuntimeError, RuntimeErrorKind};
 pub use fd::{FdRestoreGuard, OwnedFd, Redirect, RedirectKind, RedirectTarget, count_open_fds};

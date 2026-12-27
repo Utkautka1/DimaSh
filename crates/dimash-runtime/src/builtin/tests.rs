@@ -119,12 +119,12 @@ fn registry_lists_all_standard_builtins() {
     let reg = BuiltinRegistry::new();
     for expected in [
         "cd", "pwd", "export", "unset", "alias", "unalias", "jobs", "fg", "bg", "exit", "true",
-        "false", "history", "guard", "report", "context",
+        "false", "printf", "history", "guard", "report", "context",
     ] {
         assert!(reg.is_builtin(expected), "missing builtin {expected}");
     }
     assert!(!reg.is_builtin("definitely_not_a_builtin"));
-    assert_eq!(reg.names().len(), 16);
+    assert_eq!(reg.names().len(), 17);
 }
 
 #[test]

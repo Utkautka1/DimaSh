@@ -482,6 +482,13 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
             return self.execute_data_builtin(request).map(Some);
         }
         let is_custom = self.hooks.has_custom_builtin(&request.name);
+        if !is_custom
+            && request.name == "printf"
+            && request.redirects.is_empty()
+            && let Some(bytes) = dimash_runtime::format_printf(&request.args)
+        {
+            return self.finish_inline_printf(request, bytes).map(Some);
+        }
         if !is_custom && request.redirects.is_empty() {
             if let Some(code) = fast_stateless_builtin(&request.name) {
                 self.last_exit_code = code;
@@ -520,6 +527,48 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
         }
         self.finish_builtin(request, outcome, stdout, stderr)
             .map(Some)
+    }
+
+    fn finish_inline_printf(
+        &mut self,
+        request: &CommandRequest,
+        stdout: Vec<u8>,
+    ) -> Result<CommandOutput, EvalError> {
+        if !request.capture_stdout {
+            io::stdout().write_all(&stdout).map_err(io_error)?;
+        }
+        self.last_exit_code = 0;
+        self.last_stdout.clone_from(&stdout);
+        self.last_stderr.clear();
+        self.state_update = CommandStateUpdate::default();
+        Ok(CommandOutput {
+            exit_code: 0,
+            stdout,
+            stderr: Vec::new(),
+        })
+    }
+
+    fn extract_inline_printf_stage<'a>(
+        &self,
+        requests: &'a [CommandRequest],
+    ) -> (Option<Vec<u8>>, &'a [CommandRequest]) {
+        let Some((first, rest)) = requests.split_first() else {
+            return (None, requests);
+        };
+        if rest.is_empty()
+            || first.name != "printf"
+            || !first.redirects.is_empty()
+            || self.hooks.has_custom_builtin("printf")
+        {
+            return (None, requests);
+        }
+        let Some(bytes) = dimash_runtime::format_printf(&first.args) else {
+            return (None, requests);
+        };
+        if bytes.len() > dimash_runtime::MAX_INLINE_PIPE_BYTES {
+            return (None, requests);
+        }
+        (Some(bytes), rest)
     }
 
     fn execute_data_builtin(
@@ -763,7 +812,7 @@ fn hostname() -> String {
 
 impl<H: RuntimeHooks, M: MetaPorts> CommandExecutor for ProcessExecutor<H, M> {
     fn needs_env(&self, name: &str) -> bool {
-        !matches!(name, "true" | "false") || self.hooks.has_custom_builtin(name)
+        !matches!(name, "true" | "false" | "printf") || self.hooks.has_custom_builtin(name)
     }
 
     fn execute(&mut self, request: &CommandRequest) -> Result<CommandOutput, EvalError> {
@@ -812,11 +861,13 @@ impl<H: RuntimeHooks, M: MetaPorts> CommandExecutor for ProcessExecutor<H, M> {
         &mut self,
         requests: &[CommandRequest],
     ) -> Result<CommandOutput, EvalError> {
-        let stages = requests
+        let (inline_stdin, remaining) = self.extract_inline_printf_stage(requests);
+        let stages = remaining
             .iter()
             .map(pipeline_stage)
             .collect::<Result<Vec<_>, _>>()?;
         let mut spec = PipelineSpec::new(stages);
+        spec.inline_stdin = inline_stdin;
         // Последняя стадия наследует терминал, чтобы TTY job control работал как ожидается.
         spec.capture_stdout = false;
         spec.capture_stderr = false;
