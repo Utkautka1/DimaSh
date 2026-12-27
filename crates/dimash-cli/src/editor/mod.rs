@@ -25,8 +25,8 @@ use dimash_line::{
 };
 
 use self::dimaster_history::record_dimaster_history;
-use self::features::maybe_run_dimaster_startup_fetch;
 pub(crate) use self::features::resolve_z_target;
+use self::features::maybe_run_dimaster_startup_fetch;
 use self::input::{LineReadState, handle_events, read_events};
 use self::render::redraw;
 use crate::ecosystem::EcosystemModule;
