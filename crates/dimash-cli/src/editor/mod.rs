@@ -151,8 +151,10 @@ fn submit_line(
     let started = std::time::Instant::now();
     *last_status = session.execute(&command, "<repl>", &mut TerminalPrompter(raw.backend_mut()));
     *last_duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    if caps.has(crate::ecosystem::EcosystemModule::History) {
-        record_dimaster_history(&command, *last_status, *last_duration_ms, session_id);
+    if caps.has(crate::ecosystem::EcosystemModule::History)
+        && let Some(bin) = caps.dimaster_bin()
+    {
+        record_dimaster_history(bin, &command, *last_status, *last_duration_ms, session_id);
     }
     if use_osc {
         osc::emit(&osc::postexec_seq(*last_status));
@@ -229,6 +231,10 @@ fn read_line(
             pending.extend(events);
         }
         if let Some(line) = handle_events(raw, pending, keymap, &mut state, session_id, session) {
+            if line.is_some() && state.buffer.cursor() != state.buffer.as_str().len() {
+                state.buffer.move_end();
+                redraw(&mut state, status, session, cols);
+            }
             return Some(line);
         }
     }
@@ -363,7 +369,8 @@ fn handle_event(
         if session
             .ecosystem()
             .has(crate::ecosystem::EcosystemModule::History)
-            && let Some(choice) = open_dimaster_history(raw, state.buffer.as_str(), session_id)
+            && let Some(bin) = session.ecosystem().dimaster_bin()
+            && let Some(choice) = open_dimaster_history(raw, bin, state.buffer.as_str(), session_id)
         {
             return apply_dimaster_history_choice(choice, state);
         }
@@ -905,23 +912,51 @@ fn visual_pos(prompt_width: usize, text: &str, cols: usize) -> (usize, usize) {
     (row, 0)
 }
 
+/// Вычисляет видимую ширину строки с пропуском CSI (`\x1b[...`) и OSC (`\x1b]...\x07`/ST).
 fn visible_ansi_width(text: &str) -> usize {
     let mut width = 0usize;
-    let mut in_escape = false;
-    for ch in text.chars() {
-        if in_escape {
-            if ch.is_ascii_alphabetic() {
-                in_escape = false;
-            }
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '\x1b' {
+            width += 1;
             continue;
         }
-        if ch == '\x1b' {
-            in_escape = true;
-            continue;
-        }
-        width += 1;
+        skip_escape_sequence(&mut chars);
     }
     width
+}
+
+fn skip_escape_sequence(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    match chars.peek().copied() {
+        Some(']') => skip_osc_sequence(chars),
+        Some('[') => skip_csi_sequence(chars),
+        Some(_) => {
+            chars.next();
+        }
+        None => {}
+    }
+}
+
+fn skip_osc_sequence(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    chars.next();
+    while let Some(ch) = chars.next() {
+        if ch == '\x07' {
+            return;
+        }
+        if ch == '\x1b' && chars.peek() == Some(&'\\') {
+            chars.next();
+            return;
+        }
+    }
+}
+
+fn skip_csi_sequence(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
+    chars.next();
+    for ch in chars.by_ref() {
+        if ('@'..='~').contains(&ch) {
+            return;
+        }
+    }
 }
 
 struct TerminalPrompter<'a>(&'a mut UnixTerminalBackend);
@@ -1081,6 +1116,24 @@ mod tests {
         let (frame, row) = format_redraw_frame_with_cols("> ", text, text, 4, "", 1, 10);
         assert_eq!(row, 0);
         assert_eq!(frame, "\x1b[1A\r\x1b[J> 1234567890\x1b[1A\r\x1b[6C");
+    }
+
+    #[test]
+    fn visible_ansi_width_skips_csi_and_osc_sequences() {
+        let prompt = "\x1b[1;34m\x1b]8;;file:///tmp\x07~/tmp\x1b]8;;\x1b\\\x1b[0m > ";
+        assert_eq!(visible_ansi_width(prompt), "~/tmp > ".chars().count());
+    }
+
+    #[test]
+    fn redraw_frame_handles_exact_column_boundary() {
+        let text = "12345678";
+        let (_, row_exact) = format_redraw_frame_with_cols("> ", text, text, text.len(), "", 0, 10);
+        assert_eq!(row_exact, 0);
+        let wrapped = "123456789";
+        let (frame, row_wrap) =
+            format_redraw_frame_with_cols("> ", wrapped, wrapped, wrapped.len(), "", 0, 10);
+        assert_eq!(row_wrap, 1);
+        assert_eq!(frame, "\r\x1b[J> 123456789");
     }
 
     #[test]

@@ -7,6 +7,7 @@
 //! с ошибкой, редактор автоматически возвращается к встроенной истории.
 
 use std::io;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use dimash_line::{
@@ -42,6 +43,7 @@ pub fn parse_history_selection(stdout: &str) -> HistoryChoice {
 /// встроенный поиск/навигацию `dimash`).
 pub fn open_dimaster_history(
     raw: &mut RawModeGuard<'_, UnixTerminalBackend>,
+    bin: &Path,
     query: &str,
     session_id: &str,
 ) -> Option<HistoryChoice> {
@@ -49,7 +51,7 @@ pub fn open_dimaster_history(
     let _ = io::Write::flush(&mut io::stdout());
     let _ = raw.restore();
 
-    let output = Command::new("dimaster")
+    let output = Command::new(bin)
         .args([
             "history",
             "search",
@@ -76,14 +78,20 @@ pub fn open_dimaster_history(
 }
 
 /// Асинхронно (best-effort) записывает выполненную команду в историю DimaSter.
-pub fn record_dimaster_history(command: &str, exit_code: u8, duration_ms: u64, session_id: &str) {
+pub fn record_dimaster_history(
+    bin: &Path,
+    command: &str,
+    exit_code: u8,
+    duration_ms: u64,
+    session_id: &str,
+) {
     if command.trim().is_empty() {
         return;
     }
     let cwd = std::env::current_dir()
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let _ = Command::new("dimaster")
+    let _ = Command::new(bin)
         .args([
             "history",
             "record",
