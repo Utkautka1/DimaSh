@@ -92,6 +92,11 @@ pub struct CommandStateUpdate {
 
 /// Интерфейс исполнителя команд, отделяющий вычислитель от ОС.
 pub trait CommandExecutor {
+    /// Сообщает, нужно ли передавать снимок окружения для команды `name`.
+    fn needs_env(&self, _name: &str) -> bool {
+        true
+    }
+
     /// Выполняет одиночную внешнюю команду и возвращает её код и захваченный вывод.
     fn execute(&mut self, request: &CommandRequest) -> Result<CommandOutput, EvalError>;
 

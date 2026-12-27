@@ -153,7 +153,11 @@ impl<E: CommandExecutor, H: EvalHooks> Evaluator<E, H> {
         args: Vec<String>,
         background: bool,
     ) -> Result<CommandRequest, EvalError> {
-        let env = self.build_command_env(cmd)?;
+        let env = if cmd.env_overrides.is_empty() && !self.executor.needs_env(&name) {
+            Vec::new()
+        } else {
+            self.build_command_env(cmd)?
+        };
         let redirects = self.expand_redirects(&cmd.redirects)?;
         Ok(CommandRequest {
             name,

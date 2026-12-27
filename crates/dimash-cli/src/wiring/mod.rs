@@ -481,17 +481,43 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
         if request.name == "data" {
             return self.execute_data_builtin(request).map(Some);
         }
-        if !self.builtins.is_builtin(&request.name) && !self.hooks.has_custom_builtin(&request.name)
-        {
+        let is_custom = self.hooks.has_custom_builtin(&request.name);
+        if !is_custom && request.redirects.is_empty() {
+            if let Some(code) = fast_stateless_builtin(&request.name) {
+                self.last_exit_code = code;
+                self.last_stdout.clear();
+                self.last_stderr.clear();
+                self.state_update = CommandStateUpdate::default();
+                return Ok(Some(CommandOutput {
+                    exit_code: code,
+                    stdout: Vec::new(),
+                    stderr: Vec::new(),
+                }));
+            }
+        }
+        if !self.builtins.is_builtin(&request.name) && !is_custom {
             return Ok(None);
         }
         let mut env = builtin_env(request, &self.aliases);
-        let before_env = env.list_exported();
-        let before_aliases = env.list_aliases();
+        let tracks_state = is_custom || builtin_mutates_state(&request.name);
+        let before_env = if tracks_state {
+            env.list_exported()
+        } else {
+            Vec::new()
+        };
+        let before_aliases = if tracks_state {
+            env.list_aliases()
+        } else {
+            Vec::new()
+        };
         let mut stdout = Vec::new();
         let mut stderr = Vec::new();
         let outcome = self.run_builtin(request, &mut env, &mut stdout, &mut stderr)?;
-        self.update_shell_state(before_env, before_aliases, &env);
+        if tracks_state {
+            self.update_shell_state(before_env, before_aliases, &env);
+        } else {
+            self.state_update = CommandStateUpdate::default();
+        }
         self.finish_builtin(request, outcome, stdout, stderr)
             .map(Some)
     }
@@ -598,6 +624,20 @@ impl<H: RuntimeHooks, M: MetaPorts> ProcessExecutor<H, M> {
         io::stderr().write_all(&err).map_err(io_error)?;
         Ok((out, err))
     }
+}
+
+/// Быстрый путь для полностью безсостоянских встроенных команд без аллокаций env.
+fn fast_stateless_builtin(name: &str) -> Option<i32> {
+    match name {
+        "true" => Some(0),
+        "false" => Some(1),
+        _ => None,
+    }
+}
+
+/// Определяет, может ли стандартный builtin изменять переменные окружения или алиасы.
+fn builtin_mutates_state(name: &str) -> bool {
+    matches!(name, "cd" | "export" | "unset" | "alias" | "unalias")
 }
 
 fn builtin_env(request: &CommandRequest, aliases: &BTreeMap<String, String>) -> InMemoryEnv {
@@ -722,6 +762,10 @@ fn hostname() -> String {
 }
 
 impl<H: RuntimeHooks, M: MetaPorts> CommandExecutor for ProcessExecutor<H, M> {
+    fn needs_env(&self, name: &str) -> bool {
+        !matches!(name, "true" | "false") || self.hooks.has_custom_builtin(name)
+    }
+
     fn execute(&mut self, request: &CommandRequest) -> Result<CommandOutput, EvalError> {
         self.state_update = CommandStateUpdate::default();
         if let Some(output) = self.execute_builtin(request)? {
