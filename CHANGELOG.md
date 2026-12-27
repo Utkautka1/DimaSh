@@ -39,7 +39,9 @@
 - **Runtime (`dimash-runtime`):**
   - `TtyGuard::acquire` корректно возвращает неактивный охранник на `ENOTTY`, а `enable_job_control` переиспользует `saved_termios` и пропускает `tcsetattr`, если `ICANON | ECHO | ISIG` уже включены (устраняет `EIO (errno=5)` и лишние сисколлы).
   - `drain_process` использует блокирующий `waitpid(WUNTRACED)` при отсутствии captured pipe и спин-бэкофф вместо постоянной задержки `200 мкс`.
-- **Производительность (`dimash-cli` / `dimash-eval`):**
+- **Производительность (`dimash-cli` / `dimash-eval` / `dimash-runtime`):**
+  - Добавлена встроенная команда `printf` ([`builtin/printf.rs`](crates/dimash-runtime/src/builtin/printf.rs)) с поддержкой `%s`, `%d`, `%i`, `%x`, `%X`, `%c`, `%%` и `\n`/`\r`/`\t`/`\0`/`\\`/`\xHH`, а также inline-путь для первой стадии конвейера (`PipelineSpec::inline_stdin`, без лишнего `fork`+`execve`).
+  - Добавлен честный стресс-тест [`scripts/bench-stress.sh`](scripts/bench-stress.sh) (100 `printf`, 400/1000 переменных, `seq 200k | grep -c`, 3-ступенчатый конвейер): на `printf_100` `dimash` **1.26 ms** (в **2.7×** быстрее `sh`/`bash`/`zsh`), на `script_1000_vars` — **7.45 ms** (#1), на `pipe_200k` — **7.35 ms** (#1).
   - В `[profile.release]` включён `lto = "fat"` вместо `lto = "thin"`.
   - Добавлен zero-alloc fast path `fast_stateless_builtin` для `true`/`false` и пропуск `state_diff` (`before_env`/`after_env`) для read-only builtin-команд (`builtin_mutates_state`).
   - Добавлен метод `CommandExecutor::needs_env`, позволяющий не собирать `env_snapshot` на каждый вызов `true`/`false` при отсутствии `env_overrides` и пользовательских Lua-переопределений.
