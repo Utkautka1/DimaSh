@@ -149,6 +149,13 @@ fn spawn_all_stages(
     let mut pgid: Option<i32> = None;
     let mut prev_read: Option<OwnedFd> = None;
     let mut capture_out_r: Option<OwnedFd> = None;
+    // Вычисляем cwd и PATH один раз на весь конвейер вместо N сисколлов getcwd/getenv.
+    let shared_cwd = if spec.stages.iter().any(|s| s.cwd.is_none()) {
+        current_dir_lossy()
+    } else {
+        String::new()
+    };
+    let shared_path = std::env::var("PATH").unwrap_or_default();
 
     for (idx, stage) in spec.stages.iter().enumerate() {
         let is_last = idx + 1 == total;
@@ -161,6 +168,8 @@ fn spawn_all_stages(
             prev_read.as_ref().map(OwnedFd::as_raw),
             out_w.as_ref().map(OwnedFd::as_raw),
             shared_err_w.as_ref().map(OwnedFd::as_raw),
+            &shared_cwd,
+            &shared_path,
         )?;
         // Немедленно закрываем отработанные концы pipe в родителе.
         prev_read = None;
@@ -179,6 +188,7 @@ fn spawn_all_stages(
     Ok((pids, pgid.unwrap_or(0), capture_out_r))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_single_stage(
     stage: &PipelineStage,
     path_cache: &mut PathCache,
@@ -187,17 +197,19 @@ fn spawn_single_stage(
     stdin_fd: Option<i32>,
     stdout_fd: Option<i32>,
     stderr_fd: Option<i32>,
+    shared_cwd: &str,
+    shared_path: &str,
 ) -> Result<i32, RuntimeError> {
-    let cwd = stage.cwd.clone().unwrap_or_else(current_dir_lossy);
+    let cwd = stage.cwd.as_deref().unwrap_or(shared_cwd);
     hooks.preexec(&ExecContext {
         name: &stage.program,
         args: &stage.args,
-        cwd: &cwd,
+        cwd,
         env: &stage.env,
         background: false,
     })?;
-    let path_var = lookup_path_var(&stage.env);
-    let resolved = path_cache.resolve(&stage.program, &path_var)?;
+    let path_var = lookup_path_var(&stage.env, shared_path);
+    let resolved = path_cache.resolve(&stage.program, path_var)?;
     let prep = PreparedExec::build(
         &resolved,
         &stage.program,
@@ -275,12 +287,10 @@ fn notify_postexec(
     }
 }
 
-fn lookup_path_var(env: &[(String, String)]) -> String {
+fn lookup_path_var<'a>(env: &'a [(String, String)], fallback: &'a str) -> &'a str {
     env.iter()
         .find(|(k, _)| k == "PATH")
-        .map(|(_, v)| v.clone())
-        .or_else(|| std::env::var("PATH").ok())
-        .unwrap_or_default()
+        .map_or(fallback, |(_, v)| v.as_str())
 }
 
 fn current_dir_lossy() -> String {
