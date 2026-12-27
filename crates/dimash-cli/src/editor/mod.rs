@@ -219,7 +219,11 @@ fn read_line(
         write_raw_bytes(state.prompt_header.as_bytes());
     }
     loop {
-        redraw(&mut state, status, session);
+        let cols = raw
+            .backend_mut()
+            .window_size()
+            .map_or(80, |size| usize::from(size.ws_col));
+        redraw(&mut state, status, session, cols);
         if pending.is_empty() {
             let events = read_events(raw.backend_mut(), decoder)?;
             pending.extend(events);
@@ -637,7 +641,7 @@ fn apply_kill_action(action: EditorAction, buffer: &mut LineBuffer) {
     }
 }
 
-fn redraw(state: &mut LineReadState, status: u8, session: &ShellSession) {
+fn redraw(state: &mut LineReadState, status: u8, session: &ShellSession, cols: usize) {
     if let Some(overlay) = &state.search {
         write_raw_bytes(overlay.render_line(&state.entries).as_bytes());
         return;
@@ -662,13 +666,14 @@ fn redraw(state: &mut LineReadState, status: u8, session: &ShellSession) {
     } else {
         ""
     };
-    let (frame, next_cursor_row) = format_redraw_frame(
+    let (frame, next_cursor_row) = format_redraw_frame_with_cols(
         prompt,
         text,
         &highlighted,
         state.buffer.cursor(),
         ghost,
         state.rendered_cursor_row,
+        cols,
     );
     state.rendered_cursor_row = next_cursor_row;
     write_raw_bytes(frame.as_bytes());
@@ -705,15 +710,20 @@ fn render_prompt(
             return rendered.text;
         }
     }
-    if let Some(native) = run_dimaster_prompt(context.last_exit_code, duration_ms) {
+    if session
+        .ecosystem()
+        .has(crate::ecosystem::EcosystemModule::Prompt)
+        && let Some(bin) = session.ecosystem().dimaster_bin()
+        && let Some(native) = run_dimaster_prompt(bin, context.last_exit_code, duration_ms)
+    {
         return native;
     }
     format_colored_default_prompt(context)
 }
 
 /// Вызывает нативный `dimaster prompt` (замена starship из DimaSter), если установлен.
-fn run_dimaster_prompt(exit_code: i32, duration_ms: u64) -> Option<String> {
-    let mut cmd = std::process::Command::new("dimaster");
+fn run_dimaster_prompt(bin: &std::path::Path, exit_code: i32, duration_ms: u64) -> Option<String> {
+    let mut cmd = std::process::Command::new(bin);
     cmd.args(["prompt", "--shell", "fish", "--status"])
         .arg(exit_code.to_string());
     if duration_ms > 0 {
@@ -788,8 +798,8 @@ fn format_short_cwd(cwd: &std::path::Path) -> String {
     cwd.display().to_string()
 }
 
-/// Формирует ANSI-кадр с полной очисткой многострочного ввода и возвращает
-/// строку курсора относительно начала активного блока.
+/// Формирует ANSI-кадр без переноса по ширине окна (для тестов и широких терминалов).
+#[cfg(test)]
 fn format_redraw_frame(
     prompt: &str,
     plain_text: &str,
@@ -798,10 +808,32 @@ fn format_redraw_frame(
     ghost: &str,
     prev_cursor_row: usize,
 ) -> (String, usize) {
+    format_redraw_frame_with_cols(
+        prompt,
+        plain_text,
+        rendered_text,
+        cursor_byte,
+        ghost,
+        prev_cursor_row,
+        usize::MAX,
+    )
+}
+
+/// Формирует ANSI-кадр с учётом переноса строк по ширине `cols` и возвращает
+/// визуальную строку курсора относительно начала активного блока.
+fn format_redraw_frame_with_cols(
+    prompt: &str,
+    plain_text: &str,
+    rendered_text: &str,
+    cursor_byte: usize,
+    ghost: &str,
+    prev_cursor_row: usize,
+    cols: usize,
+) -> (String, usize) {
     let rendered = rendered_text.replace('\n', "\r\n");
     let mut frame = String::new();
     // Поднимаемся на первую строку прошлого кадра и чистим всё ниже, чтобы
-    // многострочная вставка не дублировала строки при каждой перерисовке.
+    // многострочный ввод и soft-wrap не дублировали строки при каждой перерисовке.
     if prev_cursor_row > 0 {
         frame.push_str(&format!("\x1b[{prev_cursor_row}A"));
     }
@@ -814,7 +846,8 @@ fn format_redraw_frame(
         frame.push_str(ghost);
         frame.push_str("\x1b[0m");
     }
-    let cursor_row = append_cursor_position(&mut frame, prompt, plain_text, cursor_byte, ghost);
+    let cursor_row =
+        append_cursor_position(&mut frame, prompt, plain_text, cursor_byte, ghost, cols);
     (frame, cursor_row)
 }
 
@@ -824,12 +857,20 @@ fn append_cursor_position(
     text: &str,
     cursor_byte: usize,
     ghost: &str,
+    cols: usize,
 ) -> usize {
     let clamped = cursor_byte.min(text.len());
     let before = &text[..clamped];
     let after = &text[clamped..];
-    let cursor_row = before.matches('\n').count();
-    let rows_after = after.matches('\n').count();
+    let prompt_width = visible_ansi_width(prompt);
+    let full_text = if ghost.is_empty() {
+        text.to_owned()
+    } else {
+        format!("{text}{ghost}")
+    };
+    let (cursor_row, cursor_col) = visual_pos(prompt_width, before, cols);
+    let (end_row, _) = visual_pos(prompt_width, &full_text, cols);
+    let rows_after = end_row.saturating_sub(cursor_row);
     if rows_after == 0 {
         let back = after.chars().count() + ghost.chars().count();
         if back > 0 {
@@ -838,23 +879,30 @@ fn append_cursor_position(
         return cursor_row;
     }
     frame.push_str(&format!("\x1b[{rows_after}A\r"));
-    let col = cursor_line_col(prompt, before, cursor_row);
-    if col > 0 {
-        frame.push_str(&format!("\x1b[{col}C"));
+    if cursor_col > 0 {
+        frame.push_str(&format!("\x1b[{cursor_col}C"));
     }
     cursor_row
 }
 
-fn cursor_line_col(prompt: &str, before_cursor: &str, cursor_row: usize) -> usize {
-    let line_slice = before_cursor
-        .rsplit_once('\n')
-        .map_or(before_cursor, |(_, tail)| tail);
-    let prefix_width = if cursor_row == 0 {
-        visible_ansi_width(prompt)
-    } else {
-        0
-    };
-    prefix_width + line_slice.chars().count()
+/// Вычисляет визуальную позицию `(row, col)` с учётом явных `\n` и soft-wrap.
+fn visual_pos(prompt_width: usize, text: &str, cols: usize) -> (usize, usize) {
+    let cols = cols.max(1);
+    let mut row = 0usize;
+    let mut lines = text.split('\n').peekable();
+    let mut first = true;
+    while let Some(line) = lines.next() {
+        let width = (if first { prompt_width } else { 0 }) + line.chars().count();
+        first = false;
+        if lines.peek().is_some() {
+            row += width.saturating_sub(1) / cols + 1;
+        } else {
+            let extra = width.saturating_sub(1) / cols;
+            let col = if width == 0 { 0 } else { width - extra * cols };
+            return (row + extra, col);
+        }
+    }
+    (row, 0)
 }
 
 fn visible_ansi_width(text: &str) -> usize {
@@ -1017,6 +1065,22 @@ mod tests {
         let (head, tail) = split_multiline_prompt("\npill1 pill2\n➜ ");
         assert_eq!(head, "\r\npill1 pill2\r\n");
         assert_eq!(tail, "➜ ");
+    }
+
+    #[test]
+    fn redraw_frame_tracks_soft_wrap_and_clears_wrapped_lines() {
+        let text = "1234567890";
+        let (frame, row) = format_redraw_frame_with_cols("> ", text, text, text.len(), "", 1, 10);
+        assert_eq!(row, 1);
+        assert_eq!(frame, "\x1b[1A\r\x1b[J> 1234567890");
+    }
+
+    #[test]
+    fn redraw_frame_repositions_cursor_above_soft_wrap() {
+        let text = "1234567890";
+        let (frame, row) = format_redraw_frame_with_cols("> ", text, text, 4, "", 1, 10);
+        assert_eq!(row, 0);
+        assert_eq!(frame, "\x1b[1A\r\x1b[J> 1234567890\x1b[1A\r\x1b[6C");
     }
 
     #[test]

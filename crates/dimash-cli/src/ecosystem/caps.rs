@@ -250,7 +250,15 @@ fn find_dimaster_bin(override_path: Option<&Path>) -> Option<PathBuf> {
             return Some(candidate);
         }
     }
-    find_in_path("dimaster")
+    find_in_path("dimaster").or_else(find_in_local_bin)
+}
+
+/// Проверяет стандартный пользовательский каталог `~/.local/bin/dimaster`,
+/// если он не добавлен в `$PATH` (частый случай при запуске из IDE или tty).
+fn find_in_local_bin() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")?;
+    let candidate = PathBuf::from(home).join(".local/bin/dimaster");
+    is_executable(&candidate).then_some(candidate)
 }
 
 fn find_in_path(name: &str) -> Option<PathBuf> {
