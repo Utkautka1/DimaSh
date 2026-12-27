@@ -23,6 +23,8 @@
 
 ### Fixed
 - **REPL (`dimash-cli` / `dimash-line`):**
+  - Перерисовка строки `format_redraw_frame_with_cols` учитывает soft-wrap по реальной ширине терминала (`window_size().ws_col`) через `visual_pos`: устранено вертикальное дублирование строк промпта при вводе длинных команд, переносящихся на следующую строку.
+  - `run_dimaster_prompt` использует путь из `EcosystemCaps` (с проверкой `EcosystemModule::Prompt`), а `find_dimaster_bin` дополнительно проверяет `~/.local/bin/dimaster`, если каталог не добавлен в `$PATH`: нативный промпт `dimaster prompt` снова отображается в `dimash`.
   - Временно восстанавливается cooked mode терминала (`BRACKETED_PASTE_DISABLE` + `RawModeGuard::restore`) на время выполнения команды, с повторным входом через `RawModeGuard::reenter()` перед следующим промптом: устранены «лесенка»/склейка вывода команд (`OPOST`) и перехват `Ctrl-C`/`Ctrl-Z`.
   - После нажатия `Enter` выводится `\r\n` (а на `Ctrl-C` — `^C\r\n`, на EOF — `\r\n`), благодаря чему `cd` и другие тихие команды остаются в истории экрана над новым промптом.
   - **DimaSter History (аналог Atuin):** при нажатии `Up` или `Ctrl-R` в REPL открывается нативный TUI `dimaster history search` (с возвратом выбора `__DIMASTER_RUN__:` / `__DIMASTER_EDIT__:`, записью команд через `dimaster history record` и автоматическим fallback на встроенную историю, если `dimaster` не установлен).
