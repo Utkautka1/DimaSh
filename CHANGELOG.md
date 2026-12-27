@@ -39,7 +39,11 @@
 - **Runtime (`dimash-runtime`):**
   - `TtyGuard::acquire` корректно возвращает неактивный охранник на `ENOTTY`, а `enable_job_control` переиспользует `saved_termios` и пропускает `tcsetattr`, если `ICANON | ECHO | ISIG` уже включены (устраняет `EIO (errno=5)` и лишние сисколлы).
   - `drain_process` использует блокирующий `waitpid(WUNTRACED)` при отсутствии captured pipe и спин-бэкофф вместо постоянной задержки `200 мкс`.
-- **Производительность (`dimash-cli`):**
+- **Производительность (`dimash-cli` / `dimash-eval`):**
+  - В `[profile.release]` включён `lto = "fat"` вместо `lto = "thin"`.
+  - Добавлен zero-alloc fast path `fast_stateless_builtin` для `true`/`false` и пропуск `state_diff` (`before_env`/`after_env`) для read-only builtin-команд (`builtin_mutates_state`).
+  - Добавлен метод `CommandExecutor::needs_env`, позволяющий не собирать `env_snapshot` на каждый вызов `true`/`false` при отсутствии `env_overrides` и пользовательских Lua-переопределений.
+  - На `heavy400` (400 переменных + `if`): **`17.81 ms` → `2.15 ms`** (**8.27× быстрее**; обгоняет `zsh` `2.99 ms`, `sh` `3.00 ms`, `bash` `3.20 ms` и `fish` `4.63 ms`). На `heavy40`: **`2.78 ms` → `1.09 ms`**.
   - В неинтерактивных режимах (`-c`, скрипт) отключена запись `history.jsonl` на диск (история пишется только в REPL).
   - При `--no-config` не читается `trusted-projects.json` и не обходятся 32 родительские директории в поисках маркеров проекта.
   - На release-бенчмарках (50 прогонов): `cold_start` `1.27 ms` (p95 `1.41 ms`), `echo_pipeline` `3.37 ms` (p95 `3.46 ms`, быстрее `sh`/`bash`/`zsh`/`fish`), `branch_and_var` `1.24 ms` (p95 `1.33 ms`), `VmRSS` `3.54 MB`.
