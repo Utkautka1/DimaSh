@@ -68,11 +68,13 @@ pub enum EcosystemModule {
     Pretty,
     /// TUI-обёртки `docker`, `top`, `icat`.
     Tui,
+    /// Синхронизация палитры через `~/.local/state/dimas/theme.json`.
+    Theme,
 }
 
 impl EcosystemModule {
     /// Полный список модулей для детерминированного перебора.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Jump,
         Self::History,
         Self::View,
@@ -81,6 +83,7 @@ impl EcosystemModule {
         Self::Trash,
         Self::Pretty,
         Self::Tui,
+        Self::Theme,
     ];
 
     /// Возвращает стабильное имя модуля для `DIMASTER_CAPS` и Lua.
@@ -94,6 +97,7 @@ impl EcosystemModule {
             Self::Trash => "trash",
             Self::Pretty => "pretty",
             Self::Tui => "tui",
+            Self::Theme => "theme",
         }
     }
 }
@@ -202,7 +206,7 @@ impl EcosystemCaps {
             return false;
         }
         match module {
-            EcosystemModule::Osc => true,
+            EcosystemModule::Osc | EcosystemModule::Theme => true,
             _ => self.bin.is_some(),
         }
     }
@@ -291,7 +295,7 @@ mod tests {
         let caps = EcosystemCaps::with_bin(None, EcosystemConfig::default(), false);
         assert!(caps.has(EcosystemModule::Osc));
         assert!(!caps.has(EcosystemModule::Jump));
-        assert_eq!(caps.caps_env_value(), "osc");
+        assert_eq!(caps.caps_env_value(), "osc,theme");
     }
 
     #[test]
@@ -305,7 +309,7 @@ mod tests {
         assert_eq!(caps.trash_policy(), TrashPolicy::Confirm);
         assert_eq!(
             caps.caps_env_value(),
-            "history,jump,osc,pretty,prompt,trash,view"
+            "history,jump,osc,pretty,prompt,theme,trash,view"
         );
     }
 

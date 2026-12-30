@@ -7,6 +7,7 @@
 
 mod caps;
 mod jump;
+mod theme;
 mod trash;
 mod view;
 mod wrappers;
@@ -16,6 +17,7 @@ pub use caps::{
     EcosystemModule, TrashPolicy,
 };
 pub use jump::resolve_z_with_ecosystem;
+pub use theme::{EcosystemTheme, ThemeCache, load_theme_file, parse_theme_json, theme_json_path};
 pub use trash::{is_dangerous_rm, trash_hint_for_command};
 pub use view::maybe_view_data;
 pub use wrappers::resolve_ecosystem_command;
