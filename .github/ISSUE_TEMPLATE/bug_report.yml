@@ -78,6 +78,15 @@ body:
       required: true
 
   - type: textarea
+    id: doctor
+    attributes:
+      label: Диагностика (`dimash doctor`)
+      description: Опционально — полезно при проблемах с интеграцией DimaSter или `theme.json`.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
     id: logs
     attributes:
       label: Логи / снапшот инцидента / скриншоты
