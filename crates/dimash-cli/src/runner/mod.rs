@@ -414,6 +414,7 @@ pub fn run(args: CliArgs) -> u8 {
         RunMode::Version => print_version(),
         RunMode::Check(path) => check_file(path.as_deref()),
         RunMode::CheckSource(source) => check_source(&source, "<command>"),
+        RunMode::GuardCheck { command, json } => run_guard_check(&command, json),
         RunMode::Command {
             source,
             args: positionals,
@@ -434,6 +435,52 @@ fn check_file(path: Option<&Path>) -> u8 {
     match fs::read_to_string(path) {
         Ok(source) => check_source(&source, &path.display().to_string()),
         Err(error) => io_failure(path, &error),
+    }
+}
+
+fn run_guard_check(command: &str, as_json: bool) -> u8 {
+    let findings = dimash_context::GuardEngine::default().check_source(command, false);
+    if as_json {
+        print_guard_json(&findings);
+    } else if findings.is_empty() {
+        println!("ok");
+    } else {
+        for f in &findings {
+            println!("[{}] {}: {}", f.severity.as_str(), f.rule_id, f.message);
+        }
+    }
+    u8::from(!findings.is_empty())
+}
+
+fn print_guard_json(findings: &[dimash_context::GuardFinding]) {
+    let items: Vec<dimash_data::DataValue> = findings
+        .iter()
+        .map(|f| {
+            dimash_data::DataValue::Record(vec![
+                (
+                    "severity".to_owned(),
+                    dimash_data::DataValue::String(f.severity.as_str().to_owned()),
+                ),
+                (
+                    "rule_id".to_owned(),
+                    dimash_data::DataValue::String(f.rule_id.clone()),
+                ),
+                (
+                    "message".to_owned(),
+                    dimash_data::DataValue::String(f.message.clone()),
+                ),
+            ])
+        })
+        .collect();
+    let payload = dimash_data::DataValue::Record(vec![
+        (
+            "safe".to_owned(),
+            dimash_data::DataValue::Bool(findings.is_empty()),
+        ),
+        ("findings".to_owned(), dimash_data::DataValue::List(items)),
+    ]);
+    if let Ok(encoded) = dimash_data::encode_json_compact(&payload) {
+        println!("{encoded}");
     }
 }
 

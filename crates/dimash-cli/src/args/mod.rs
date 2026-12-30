@@ -26,6 +26,13 @@ pub enum RunMode {
     CheckSource(String),
     /// Запускает интерактивный редактор.
     Repl,
+    /// Проверяет команду AST-guard без её запуска (`dimash guard check [--json] <cmd>`).
+    GuardCheck {
+        /// Исходная строка команды для проверки.
+        command: String,
+        /// Форматировать ответ как JSON.
+        json: bool,
+    },
     /// Печатает справку.
     Help,
     /// Печатает версию.
@@ -75,6 +82,7 @@ fn parse_values(values: &[OsString]) -> Result<CliArgs, CliError> {
             "--version" | "-V" => return Ok(result(RunMode::Version, no_config)),
             "-c" => return parse_command(values, index + 1, no_config),
             "--check" | "-n" => return parse_check(values, index + 1, no_config),
+            "guard" if index == 0 => return parse_guard_check(values, index + 1, no_config),
             value if is_combined_shell_flags(value) => {
                 if let Some(parsed) = parse_combined_flags(value, values, index + 1, no_config)? {
                     return Ok(parsed);
@@ -159,6 +167,28 @@ fn parse_check(values: &[OsString], index: usize, no_config: bool) -> Result<Cli
     }
     let path = values.get(index).map(PathBuf::from);
     Ok(result(RunMode::Check(path), no_config))
+}
+
+fn parse_guard_check(
+    values: &[OsString],
+    index: usize,
+    no_config: bool,
+) -> Result<CliArgs, CliError> {
+    if values.get(index).map(|v| v.to_string_lossy()) != Some(std::borrow::Cow::Borrowed("check")) {
+        return cli_error("использование: dimash guard check [--json] <команда>".to_owned());
+    }
+    let mut json = false;
+    let mut pos = index + 1;
+    if values.get(pos).is_some_and(|v| v == "--json") {
+        json = true;
+        pos += 1;
+    }
+    let command = values
+        .get(pos)
+        .ok_or_else(|| error("после guard check нужна команда"))?
+        .to_string_lossy()
+        .into_owned();
+    Ok(result(RunMode::GuardCheck { command, json }, no_config))
 }
 
 fn parse_script(values: &[OsString], index: usize, no_config: bool) -> Result<CliArgs, CliError> {
