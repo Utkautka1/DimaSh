@@ -25,7 +25,7 @@
 | Переменная | Кто ставит | Значение | Назначение |
 | --- | --- | --- | --- |
 | `DIMASTER_SHELL` | `dimash` (REPL) | `dimash` | Идентификация shell для `dimaster` и дочерних инструментов |
-| `DIMASTER_CAPS` | `dimash` (REPL) | `history,jump,osc,pretty,prompt,trash,tui,view` (отсортировано, через `,`) | Активные модули экосистемы в текущей сессии |
+| `DIMASTER_CAPS` | `dimash` (REPL) | `history,jump,osc,pretty,prompt,theme,trash,tui,view` (отсортировано, через `,`) | Активные модули экосистемы в текущей сессии |
 | `DIMASTER_BIN` | `dimaster` / пользователь | `/path/to/dimaster` | Переопределение пути к бинарнику `dimaster` |
 | `TERM_PROGRAM` | `dimaster` | `dimaster` | Признак запуска внутри терминала DimaSter (требуется для `icat`) |
 | `DIMASTER_STARTUP_FETCH` | `dimaster` | любое непустое | Однократный запуск `dimaster fetch` при старте REPL |
@@ -80,6 +80,22 @@ dimash.ecosystem.modules.osc = true
 dimash.ecosystem.modules.trash = true
 dimash.ecosystem.modules.pretty = true
 dimash.ecosystem.modules.tui = true
+dimash.ecosystem.modules.theme = true
 
 dimash.ecosystem.fallbacks.tree = "ls -R"
 ```
+
+## 7. Синхронизация темы (`theme.json`)
+
+- Путь: `$XDG_STATE_HOME/dimas/theme.json` (fallback `~/.local/state/dimas/theme.json`).
+- Записывается атомарно со стороны `DimaSter` при старте, смене скина и hot-reload конфига (отключается через `ecosystem = { export_theme = false }`).
+- Читается `dimash` через `crates/dimash-cli/src/ecosystem/theme.rs` (0 внешних крейтов, кэш по `mtime`).
+- Формат схемы `version: 1`:
+  `version`, `background`, `foreground`, `accent`, `success`, `warning`, `error`, `muted`, `ansi` (16 hex-цветов).
+
+## 8. Проверка безопасности и диагностика
+
+- `dimash guard check [--json] "<команда>"`: статический анализ AST-guard без выполнения команды. Код выхода `0` (безопасно) или `1` (найдены нарушения).
+- `dimaster doctor [--json]`: проверка бинарников, версий, `theme.json`, конфига и истории `dimash` (`0600`), переменных `DIMASTER_SHELL`/`DIMASTER_CAPS`.
+- `DimaSter` → `Edit config` (`Ctrl+Shift+P`) автоматически включает все `.lua` файлы из `~/.config/dimash/`.
+- При запуске `dimash` терминал `DimaSter` не инжектит дублирующие `DIMASTER_ALIASES`.
