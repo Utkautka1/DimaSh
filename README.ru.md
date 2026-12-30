@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="docs/assets/avatar.png" alt="Логотип dimash" width="112" />
+</p>
+
+<p align="center">
   <img src="docs/assets/banner.svg" alt="dimash — быстрый, безопасный и предсказуемый shell на Rust для Linux" width="100%" />
 </p>
 
