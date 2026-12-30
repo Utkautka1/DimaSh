@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "dimash-cli"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "dimash-context",
  "dimash-data",
@@ -18,32 +18,32 @@ dependencies = [
 
 [[package]]
 name = "dimash-context"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "dimash-syntax",
 ]
 
 [[package]]
 name = "dimash-data"
-version = "0.6.1"
+version = "0.6.2"
 
 [[package]]
 name = "dimash-eval"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "dimash-syntax",
 ]
 
 [[package]]
 name = "dimash-history"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "dimash-data",
 ]
 
 [[package]]
 name = "dimash-line"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "dimash-context",
  "dimash-history",
@@ -52,7 +52,7 @@ dependencies = [
 
 [[package]]
 name = "dimash-lua"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "dimash-context",
  "dimash-data",
@@ -65,8 +65,8 @@ dependencies = [
 
 [[package]]
 name = "dimash-runtime"
-version = "0.6.1"
+version = "0.6.2"
 
 [[package]]
 name = "dimash-syntax"
-version = "0.6.1"
+version = "0.6.2"
