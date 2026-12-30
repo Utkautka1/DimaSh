@@ -47,7 +47,7 @@ fn render_prompt(context: &PromptContext, duration_ms: u64, session: &ShellSessi
     {
         return native;
     }
-    format_colored_default_prompt(context)
+    format_colored_default_prompt(context, session.ecosystem().has(EcosystemModule::Theme))
 }
 
 /// Вызывает нативный `dimaster prompt` (замена starship из DimaSter), если установлен.
@@ -67,29 +67,46 @@ fn run_dimaster_prompt(bin: &Path, exit_code: i32, duration_ms: u64) -> Option<S
 }
 
 /// Красивый промпт по умолчанию с Nerd Font иконками и git-веткой (без spawn `git`).
-fn format_colored_default_prompt(ctx: &PromptContext) -> String {
+fn format_colored_default_prompt(ctx: &PromptContext, use_theme: bool) -> String {
+    let mut cache = crate::ecosystem::ThemeCache::default();
+    let theme = use_theme.then(|| cache.get_or_reload()).flatten();
+    let muted = theme_fg(theme, |t| &t.muted, "\x1b[90m");
+    let warning = theme_fg(theme, |t| &t.warning, "\x1b[33m");
+    let success = theme_fg(theme, |t| &t.success, "\x1b[1;32m");
+    let error = theme_fg(theme, |t| &t.error, "\x1b[1;31m");
+    let accent = theme_fg(theme, |t| &t.accent, "\x1b[1;34m");
     if ctx.multiline {
-        return "\x1b[90m...❯\x1b[0m ".to_string();
+        return format!("{muted}...❯\x1b[0m ");
     }
     let cwd = format_short_cwd(&ctx.cwd);
     let git_part = read_git_branch(&ctx.cwd)
-        .map(|branch| format!(" \x1b[33m\u{e0a0} {branch}\x1b[0m"))
+        .map(|branch| format!(" {warning}\u{e0a0} {branch}\x1b[0m"))
         .unwrap_or_default();
-    let badge = format_prompt_badge(ctx);
+    let badge = format_prompt_badge(ctx, &accent, &error);
     let arrow = if ctx.last_exit_code == 0 {
-        "\x1b[1;32m\u{276f}\x1b[0m"
+        format!("{success}\u{276f}\x1b[0m")
     } else {
-        "\x1b[1;31m\u{2717} \u{276f}\x1b[0m"
+        format!("{error}\u{2717} \u{276f}\x1b[0m")
     };
-    format!("{badge} \x1b[1;34m\u{f07b} {cwd}\x1b[0m{git_part} {arrow} ")
+    format!("{badge} {accent}\u{f07b} {cwd}\x1b[0m{git_part} {arrow} ")
 }
 
-fn format_prompt_badge(ctx: &PromptContext) -> String {
+fn theme_fg(
+    theme: Option<&crate::ecosystem::EcosystemTheme>,
+    pick: impl FnOnce(&crate::ecosystem::EcosystemTheme) -> &str,
+    fallback: &str,
+) -> String {
+    theme
+        .and_then(|t| crate::ecosystem::EcosystemTheme::ansi_fg(pick(t)))
+        .unwrap_or_else(|| fallback.to_owned())
+}
+
+fn format_prompt_badge(ctx: &PromptContext, accent: &str, error: &str) -> String {
     if ctx.is_prod {
-        return format!("\x1b[1;31m[\u{f071} {}!]\x1b[0m", ctx.context_name);
+        return format!("{error}[\u{f071} {}!]\x1b[0m", ctx.context_name);
     }
     let user = std::env::var("USER").unwrap_or_else(|_| ctx.context_name.clone());
-    format!("\x1b[36m\u{f007} {user}\x1b[0m")
+    format!("{accent}\u{f007} {user}\x1b[0m")
 }
 
 fn format_short_cwd(cwd: &Path) -> String {

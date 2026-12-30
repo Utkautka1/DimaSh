@@ -47,6 +47,7 @@ impl LineReadState {
         let history_index = history.len();
         let context = session.prompt_context(i32::from(status), false);
         let (prompt_header, prompt_tail) = resolve_prompt_parts(&context, duration_ms, session);
+        let highlighter = build_highlighter(session);
         Self {
             buffer: LineBuffer::new(),
             entries,
@@ -55,12 +56,23 @@ impl LineReadState {
             continuation: false,
             rendered_cursor_row: 0,
             lookup: CommandLookup::new(),
-            highlighter: Highlighter::default(),
+            highlighter,
             abbrs: AbbrTable::default(),
             search: None,
             prompt_header,
             prompt_tail,
         }
+    }
+}
+
+fn build_highlighter(session: &ShellSession) -> Highlighter {
+    if !session.ecosystem().has(EcosystemModule::Theme) {
+        return Highlighter::default();
+    }
+    let mut cache = crate::ecosystem::ThemeCache::default();
+    match cache.get_or_reload() {
+        Some(theme) => Highlighter::new(theme.to_color_theme()),
+        None => Highlighter::default(),
     }
 }
 

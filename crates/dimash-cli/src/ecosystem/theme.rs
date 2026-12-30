@@ -43,6 +43,28 @@ impl EcosystemTheme {
         let b = u8::from_str_radix(&stripped[4..6], 16).ok()?;
         Some(format!("\x1b[38;2;{r};{g};{b}m"))
     }
+
+    /// Преобразует палитру `theme.json` в тему подсветки строки `dimash-line`.
+    pub fn to_color_theme(&self) -> dimash_line::ColorTheme {
+        let mut theme = dimash_line::ColorTheme::default();
+        if let Some(c) = Self::ansi_fg(&self.success) {
+            theme.valid_command = c;
+        }
+        if let Some(c) = Self::ansi_fg(&self.error) {
+            theme.unknown_command = c;
+        }
+        if let Some(c) = Self::ansi_fg(&self.warning) {
+            theme.string = c;
+        }
+        if let Some(c) = Self::ansi_fg(&self.accent) {
+            theme.variable = c;
+            theme.keyword = theme.variable.clone();
+        }
+        if let Some(c) = Self::ansi_fg(&self.muted) {
+            theme.comment = c;
+        }
+        theme
+    }
 }
 
 /// Кэш прочитанной темы с проверкой `mtime`.
