@@ -122,14 +122,11 @@ Measured on Linux (`--release`, `--no-config -c`, **25 runs**, lower is better).
 
 | Scenario | `dimash` (med / p95) | `sh` | `bash` | `zsh` | `fish` |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `cold_start` (`true`) | **1.29 / 1.41 ms** | 1.32 / 3.45 ms | 1.28 / 1.33 ms | 3.41 / 3.48 ms | 3.40 / 3.49 ms |
-| `warm_start` (`true`) | **1.23 / 1.33 ms** 🏆 | 1.27 / 3.46 ms | 1.31 / 3.43 ms | 3.32 / 3.46 ms | 3.46 / 4.05 ms |
-| `echo_pipeline` (`printf \| wc -c`) | **3.38 / 3.57 ms** 🏆 | 3.42 / 3.51 ms | 3.42 / 3.80 ms | 3.40 / 3.49 ms | 3.42 / 3.56 ms |
-| `branch_and_var` | **1.22 / 1.33 ms** 🏆 | 1.22 / 1.25 ms | 1.26 / 1.32 ms | 1.29 / 3.38 ms | 3.40 / 3.45 ms |
-| `heavy_pipeline` (`seq 50k \| grep -c`) | **3.38 / 3.52 ms** 🏆 | 3.39 / 3.51 ms | 3.39 / 3.58 ms | 3.41 / 7.49 ms | 7.57 / 7.71 ms |
-| `heavy_script` (40 vars + `if`) | **3.43 / 3.50 ms** | 3.45 / 3.56 ms | 1.38 / 3.66 ms | 3.39 / 4.10 ms | 3.45 / 3.64 ms |
+| `cold_start` (`true`, 30 runs) | **0.848 / 0.969 ms** 🏆 | 0.965 / 1.294 ms | 1.021 / 1.319 ms | 1.078 / 1.276 ms | 13.955 / 15.361 ms |
+| `short_pipeline` (`printf \| wc -l`, 30 runs) | **1.908 / 2.251 ms** 🏆 | 2.166 / 2.531 ms | 2.131 / 2.557 ms | 2.419 / 2.776 ms | 15.346 / 15.892 ms |
+| `heavy_pipeline` (`seq 50k \| grep -c 42`, 20 runs) | **2.414 / 2.874 ms** | 2.344 / 2.706 ms | 2.441 / 2.890 ms | 2.734 / 3.540 ms | 16.478 / 17.465 ms |
 
-- **Idle memory (`VmRSS`):** **3.71 MB** (budget: &le; 10 MB)
+- **Idle REPL memory (`/proc/<pid>/smaps_rollup`):** **`RSS 4.11 MB / PSS 1.93 MB / Private_Dirty 0.47 MB`** (`sh`: 6.96 / 2.38 / 0.68 MB, `bash`: 6.96 / 2.19 / 0.68 MB, `zsh`: 6.80 / 2.63 / 0.54 MB)
 - **Line editor render + highlight + AST guard (`p95`):** **3.4 &mu;s** in release (budget: &le; 2000 &mu;s)
 
 ---

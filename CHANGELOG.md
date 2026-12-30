@@ -5,10 +5,17 @@
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-30
+
 ### Added
 - **Живая перекраска от `theme.json`:** `EcosystemTheme::to_color_theme()` подключён к `Highlighter` и встроенному fallback-промпту `format_colored_default_prompt` (цвета обновляются при смене скина в `DimaSter`).
+- **Общая палитра CLI-утилит:** автоматический экспорт `FZF_DEFAULT_OPTS` из `theme.json` в интерактивных сессиях (если переменная не задана пользователем).
+- **Алиас `dimash doctor [--json]`:** делегирует диагностику в `dimaster doctor`.
+- **CI и релизы:** добавлены `perf-smoke` (`cold_start` и `max_rss`) в `.github/workflows/ci.yml`, скрипт проверки перед тегом [`scripts/release.sh`](scripts/release.sh) и опциональное авто-зеркалирование релизов на Gitea.
 - **Витрина:** добавлена аватарка проекта [`docs/assets/avatar.png`](docs/assets/avatar.png) в `README.md` и `README.ru.md`.
-- **CI:** в `.github/workflows/release.yml` добавлен опциональный шаг `Mirror release to Gitea` (активируется при наличии секрета `GITEA_TOKEN` на GitHub).
+
+### Performance
+- Свежие замеры (`--release`, `lto = "fat"`, `target-cpu=native`): `cold_start` **`0.848 ms`** (p95 `0.969 ms`), `printf | wc -l` **`1.908 ms`**, `seq 50k | grep -c 42` **`2.414 ms`**, idle REPL **`RSS 4.11 MB / PSS 1.93 MB / Private_Dirty 0.47 MB`** (#1 среди `sh`, `bash`, `zsh`, `fish`).
 
 ## [0.6.0] - 2026-12-30
 
