@@ -224,7 +224,7 @@ fn read_line(
             pending.extend(read_events(raw.backend_mut(), decoder)?);
         }
         if let Some(line) = handle_events(raw, pending, keymap, &mut state, session_id, session) {
-            if line.is_some() && state.buffer.cursor() != state.buffer.as_str().len() {
+            if line.is_some() {
                 state.buffer.move_end();
                 redraw(&mut state, status, session, cols);
             }
