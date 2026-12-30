@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-30
+
+### Added
+- Чтение единой темы `~/.local/state/dimas/theme.json` (схема `version: 1`, 0 внешних крейтов, кэш по `mtime`) и модуль `theme` в `DIMASTER_CAPS`.
+- Подкоманда `dimash guard check [--json] "<команда>"` для статического анализа AST-guard без запуска команды.
+- Обновлена документация контракта экосистемы [`docs/ecosystem.md`](docs/ecosystem.md).
+
+### Fixed
+- Убрана лишняя markdown-разметка ссылок внутри bash-блоков установки в `README.ru.md`.
+
 ### Added
 - **Экосистема `dimash` ↔ `dimaster` (`dimash-cli` / `dimash-lua`):**
   - Единый слабосвязанный слой обнаружения возможностей [`crates/dimash-cli/src/ecosystem/`](crates/dimash-cli/src/ecosystem/) (`EcosystemCaps`): однократный поиск `dimaster` только в интерактивном REPL (нулевой overhead в `-c`, скриптах и `--no-config`), экспорт `DIMASTER_SHELL=dimash` и `DIMASTER_CAPS`.
