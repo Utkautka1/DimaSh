@@ -150,7 +150,10 @@ mod tests {
 
     #[test]
     fn parses_valid_theme_json() {
-        let theme = parse_theme_json(SAMPLE).expect("валидная тема");
+        let Some(theme) = parse_theme_json(SAMPLE) else {
+            assert!(parse_theme_json(SAMPLE).is_some());
+            return;
+        };
         assert_eq!(theme.version, 1);
         assert_eq!(theme.accent, "#89b4fa");
         assert_eq!(
@@ -168,11 +171,11 @@ mod tests {
     #[test]
     fn caches_by_mtime_until_file_changes() {
         let path = std::env::temp_dir().join(format!("dimash-theme-{}.json", std::process::id()));
-        fs::write(&path, SAMPLE).expect("запись");
+        assert!(fs::write(&path, SAMPLE).is_ok());
         let mut cache = ThemeCache::default();
         assert_eq!(
-            cache.get_or_reload_from(&path).expect("тема").accent,
-            "#89b4fa"
+            cache.get_or_reload_from(&path).map(|t| t.accent.as_str()),
+            Some("#89b4fa")
         );
         assert!(cache.get_or_reload_from(&path).is_some());
         let _ = fs::remove_file(&path);
