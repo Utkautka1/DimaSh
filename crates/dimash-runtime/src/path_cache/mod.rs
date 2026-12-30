@@ -48,7 +48,8 @@ impl PathCache {
             return Err(RuntimeError::command_not_found(name));
         }
         if name.contains('/') {
-            return check_direct_path(Path::new(name), name);
+            let expanded = expand_tilde_path(name);
+            return check_direct_path(&expanded, name);
         }
         self.sync_path_var(path_var);
         if let Some(cached) = self.get_fresh_cached(name, path_var) {
@@ -155,4 +156,13 @@ fn inspect_candidate(path: &Path, display: &str) -> CandidateState {
 
 fn dir_mtime(dir: &Path) -> Option<SystemTime> {
     fs::metadata(dir).ok()?.modified().ok()
+}
+
+fn expand_tilde_path(raw: &str) -> PathBuf {
+    if let Some(rest) = raw.strip_prefix("~/")
+        && let Some(home) = std::env::var_os("HOME")
+    {
+        return PathBuf::from(home).join(rest);
+    }
+    PathBuf::from(raw)
 }
