@@ -36,3 +36,36 @@ jobs:
         env:
           RUSTDOCFLAGS: "-D warnings"
         run: cargo doc --workspace --no-deps
+
+  perf-smoke:
+    name: Perf & Memory Smoke (cold start, VmRSS)
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary
+        run: cargo build --release --locked -p dimash-cli
+
+      - name: Check cold start and peak RSS budgets
+        run: |
+          python3 - <<'PY'
+          import os, resource, statistics, subprocess, time
+          bin_path = "./target/release/dimash"
+          size_mb = os.path.getsize(bin_path) / (1024 * 1024)
+          runs = []
+          for _ in range(15):
+              t0 = time.perf_counter()
+              subprocess.run([bin_path, "--no-config", "-c", "true"], check=True)
+              runs.append((time.perf_counter() - t0) * 1000.0)
+          med_ms = statistics.median(runs)
+          rss_kb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+          rss_mb = rss_kb / 1024.0
+          print(f"dimash binary={size_mb:.2f} MB, cold_start_med={med_ms:.2f} ms, max_rss={rss_mb:.2f} MB")
+          assert med_ms < 25.0, f"cold start regression: {med_ms:.2f} ms"
+          assert rss_mb < 16.0, f"RSS regression: {rss_mb:.2f} MB"
+          PY

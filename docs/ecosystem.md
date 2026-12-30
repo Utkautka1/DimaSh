@@ -99,3 +99,11 @@ dimash.ecosystem.fallbacks.tree = "ls -R"
 - `dimaster doctor [--json]`: проверка бинарников, версий, `theme.json`, конфига и истории `dimash` (`0600`), переменных `DIMASTER_SHELL`/`DIMASTER_CAPS`.
 - `DimaSter` → `Edit config` (`Ctrl+Shift+P`) автоматически включает все `.lua` файлы из `~/.config/dimash/`.
 - При запуске `dimash` терминал `DimaSter` не инжектит дублирующие `DIMASTER_ALIASES`.
+
+## 9. Быстрый старт за 3 команды
+
+```sh
+dimaster --setup          # создаст конфиги, theme.json и стартовый ~/.config/dimash/init.lua
+dimaster doctor           # проверит связку DimaSter + DimaSh
+dimash guard check --json "rm -rf /"
+```
