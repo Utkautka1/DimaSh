@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### Added
+- **Живая перекраска от `theme.json`:** `EcosystemTheme::to_color_theme()` подключён к `Highlighter` и встроенному fallback-промпту `format_colored_default_prompt` (цвета обновляются при смене скина в `DimaSter`).
+- **Витрина:** добавлена аватарка проекта [`docs/assets/avatar.png`](docs/assets/avatar.png) в `README.md` и `README.ru.md`.
+- **CI:** в `.github/workflows/release.yml` добавлен опциональный шаг `Mirror release to Gitea` (активируется при наличии секрета `GITEA_TOKEN` на GitHub).
+
 ## [0.6.0] - 2026-12-30
 
 ### Added
