@@ -65,6 +65,18 @@ impl EcosystemTheme {
         }
         theme
     }
+
+    /// Формирует значение `FZF_DEFAULT_OPTS` из палитры `theme.json`.
+    pub fn to_fzf_default_opts(&self) -> String {
+        format!(
+            "--color=bg+:{bg},bg:{bg},spinner:{acc},hl:{err},fg:{fg},header:{err},info:{acc},pointer:{acc},marker:{ok},fg+:{fg},prompt:{acc},hl+:{err}",
+            bg = self.background,
+            fg = self.foreground,
+            acc = self.accent,
+            ok = self.success,
+            err = self.error,
+        )
+    }
 }
 
 /// Кэш прочитанной темы с проверкой `mtime`.
@@ -182,6 +194,8 @@ mod tests {
             EcosystemTheme::ansi_fg(&theme.error),
             Some("\x1b[38;2;243;139;168m".to_owned())
         );
+        assert!(theme.to_fzf_default_opts().contains("--color=bg+:#1e1e2e"));
+        assert!(theme.to_fzf_default_opts().contains("hl:#f38ba8"));
     }
 
     #[test]

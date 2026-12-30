@@ -84,6 +84,7 @@ impl ShellSession {
                 .scope
                 .export(key, Some(EvalValue::Str(value)));
         }
+        export_theme_cli_env(&caps, &mut self.evaluator.scope);
         self.evaluator.executor.set_ecosystem_caps(caps.clone());
         self.ecosystem = caps;
     }
@@ -415,6 +416,7 @@ pub fn run(args: CliArgs) -> u8 {
         RunMode::Check(path) => check_file(path.as_deref()),
         RunMode::CheckSource(source) => check_source(&source, "<command>"),
         RunMode::GuardCheck { command, json } => run_guard_check(&command, json),
+        RunMode::Doctor { json } => run_doctor(json),
         RunMode::Command {
             source,
             args: positionals,
@@ -435,6 +437,42 @@ fn check_file(path: Option<&Path>) -> u8 {
     match fs::read_to_string(path) {
         Ok(source) => check_source(&source, &path.display().to_string()),
         Err(error) => io_failure(path, &error),
+    }
+}
+
+fn export_theme_cli_env(caps: &crate::ecosystem::EcosystemCaps, scope: &mut ScopeStack) {
+    if !caps.has(crate::ecosystem::EcosystemModule::Theme)
+        || std::env::var_os("FZF_DEFAULT_OPTS").is_some()
+    {
+        return;
+    }
+    let mut cache = crate::ecosystem::ThemeCache::default();
+    if let Some(theme) = cache.get_or_reload() {
+        scope.export(
+            "FZF_DEFAULT_OPTS".to_owned(),
+            Some(EvalValue::Str(theme.to_fzf_default_opts())),
+        );
+    }
+}
+
+fn run_doctor(as_json: bool) -> u8 {
+    let caps =
+        crate::ecosystem::EcosystemCaps::discover(crate::ecosystem::EcosystemConfig::default());
+    let Some(bin) = caps.dimaster_bin() else {
+        eprintln!("dimash: dimaster не найден — установите DimaSter для запуска doctor");
+        return 1;
+    };
+    let mut cmd = std::process::Command::new(bin);
+    cmd.arg("doctor");
+    if as_json {
+        cmd.arg("--json");
+    }
+    match cmd.status() {
+        Ok(status) => status.code().unwrap_or(1) as u8,
+        Err(err) => {
+            eprintln!("dimash: не удалось запустить dimaster doctor: {err}");
+            1
+        }
     }
 }
 

@@ -33,6 +33,11 @@ pub enum RunMode {
         /// Форматировать ответ как JSON.
         json: bool,
     },
+    /// Запускает `dimaster doctor [--json]`.
+    Doctor {
+        /// Передать флаг `--json`.
+        json: bool,
+    },
     /// Печатает справку.
     Help,
     /// Печатает версию.
@@ -83,6 +88,7 @@ fn parse_values(values: &[OsString]) -> Result<CliArgs, CliError> {
             "-c" => return parse_command(values, index + 1, no_config),
             "--check" | "-n" => return parse_check(values, index + 1, no_config),
             "guard" if index == 0 => return parse_guard_check(values, index + 1, no_config),
+            "doctor" if index == 0 => return parse_doctor(values, index + 1, no_config),
             value if is_combined_shell_flags(value) => {
                 if let Some(parsed) = parse_combined_flags(value, values, index + 1, no_config)? {
                     return Ok(parsed);
@@ -189,6 +195,11 @@ fn parse_guard_check(
         .to_string_lossy()
         .into_owned();
     Ok(result(RunMode::GuardCheck { command, json }, no_config))
+}
+
+fn parse_doctor(values: &[OsString], index: usize, no_config: bool) -> Result<CliArgs, CliError> {
+    let json = values.get(index).is_some_and(|v| v == "--json");
+    Ok(result(RunMode::Doctor { json }, no_config))
 }
 
 fn parse_script(values: &[OsString], index: usize, no_config: bool) -> Result<CliArgs, CliError> {
